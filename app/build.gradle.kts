@@ -14,10 +14,10 @@ android {
 
   defaultConfig {
     applicationId = "com.aistudio.lirinai.qvxmpk"
-    minSdk = 24
-    targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    minSdk = 21
+    targetSdk = 28
+    versionCode = 4
+    versionName = "2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -44,6 +44,7 @@ android {
     release {
       isCrunchPngs = false
       isMinifyEnabled = false
+            isDebuggable = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
