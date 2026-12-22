@@ -1,6 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
 }
 
 // LIRIN AI v1.1 ultracompatible (receta que si instalo en BUSINESS AI v1.3):
