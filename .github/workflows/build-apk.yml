@@ -4,6 +4,9 @@ on:
   push:
 permissions:
   contents: write
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,21 +22,21 @@ jobs:
       - name: Preparar modo local ultracompatible
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          # v1.1: compilar solo la pantalla local (sin Firebase/Auth/Gemini).
-          # El codigo original sigue en el repo; aqui se excluye del APK.
+          keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=LIRIN AI,O=LIRIN,C=DO"
+          # v1.1: compilar solo la pantalla local (sin Firebase/Auth/Gemini,
+          # sin claves secretas ni valores de relleno). Codigo original en repo.
           find app/src/main/java -type f ! -name "MainActivity.kt" -delete
           # Icono PNG normal en densidades: fuera icono adaptativo.
           rm -rf app/src/main/res/mipmap-anydpi-v26
           rm -f app/src/main/res/drawable/ic_launcher_background.xml app/src/main/res/drawable/ic_launcher_foreground.xml
           rm -f app/src/main/res/values/firebase_applet_config.xml
           ls app/src/main/res/mipmap-*/ic_launcher.png
-      - name: Compilar APK
-        run: gradle assembleDebug --stacktrace
-      - name: Verificar APK (aapt y apksigner v1+v2)
+      - name: Compilar APK release (no debuggable)
+        run: gradle assembleRelease --stacktrace
+      - name: Verificar APK (aapt, permisos y apksigner v1+v2)
         run: |
           set -e
-          APK=$(find . -path "*/outputs/apk/debug/*.apk" | head -n 1)
+          APK=$(find . -path "*/outputs/apk/release/*.apk" | head -n 1)
           echo "APK: $APK"
           cp "$APK" LIRIN-AI.apk
           ls -lh LIRIN-AI.apk
@@ -45,6 +48,11 @@ jobs:
           grep "targetSdkVersion:'28'" badging.txt
           grep "versionCode='2'" badging.txt
           grep "versionName='1.1'" badging.txt
+          if grep -q "application-debuggable" badging.txt; then echo "ERROR: APK debuggable"; exit 1; fi
+          echo "No debuggable: OK"
+          echo "Permisos finales:"
+          "$BT/aapt" dump permissions LIRIN-AI.apk | tee permissions.txt
+          if grep -Eiq "SEND_SMS|READ_CONTACTS|BIND_ACCESSIBILITY|REQUEST_INSTALL_PACKAGES|SYSTEM_ALERT_WINDOW|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|RECORD_AUDIO|CAMERA" permissions.txt; then echo "ERROR: permiso peligroso"; exit 1; fi
           "$BT/apksigner" verify --verbose --print-certs LIRIN-AI.apk | tee apksigner.txt
           grep -Ei "v1 scheme.*true" apksigner.txt
           grep -Ei "v2 scheme.*true" apksigner.txt
@@ -52,4 +60,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v1.1 LIRIN-AI.apk --title "LIRIN AI v1.1 ultracompatible" --notes "LIRIN AI v1.1 gratis. Ultracompatible: minSdk 21, targetSdk 28, firma v1+v2, icono PNG normal. Abre en modo local sin login ni clave. Si tenias la v1.0, desinstalala primero." || gh release upload v1.1 LIRIN-AI.apk --clobber
+          gh release create v1.1 LIRIN-AI.apk --title "LIRIN AI v1.1 ultracompatible" --notes "LIRIN AI v1.1 gratis, release no debuggable. Ultracompatible: minSdk 21, targetSdk 28, firma v1+v2, icono PNG normal, permiso solo INTERNET. Abre en modo local sin login ni clave. Si tenias la v1.0, desinstalala primero. Play Protect puede avisar por desarrollador nuevo: Mas detalles, Instalar de todas formas." || gh release upload v1.1 LIRIN-AI.apk --clobber
