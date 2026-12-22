@@ -14,7 +14,7 @@ android {
 
   defaultConfig {
     applicationId = "com.aistudio.lirinai.qvxmpk"
-    minSdk = 21
+    minSdk = 23
     targetSdk = 28
     versionCode = 4
     versionName = "2.0"
