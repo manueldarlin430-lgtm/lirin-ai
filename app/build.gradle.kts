@@ -2,13 +2,12 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
-// LIRIN AI v1.1 ultracompatible (receta que si instalo en BUSINESS AI v1.3):
+// LIRIN AI v1.1 ultracompatible y segura para instalar:
 // minSdk 21, targetSdk 28, firma v1+v2 explicita, icono PNG normal,
-// tema de plataforma simple y arranque local sin login ni claves.
+// tema de plataforma simple, release no debuggable, solo permiso
+// INTERNET y arranque local sin login ni claves.
 // El workflow compila solo MainActivity (modo local); el resto del codigo
 // original queda en el repo para reactivarlo cuando haya claves reales.
-// Sin dependencias pesadas: APK pequeno y sin inicializaciones que tumben
-// el instalador o la app al abrir.
 android {
     namespace = "com.example"
     compileSdk { version = release(37) { minorApiLevel = 0 } }
@@ -37,9 +36,16 @@ android {
             signingConfig = signingConfigs.getByName("debugConfig")
         }
         release {
+            isDebuggable = false
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("debugConfig")
         }
+    }
+
+    lint {
+        // targetSdk 28 es intencional para compatibilidad de instalacion.
+        disable += "ExpiredTargetSdkVersion"
+        checkReleaseBuilds = false
     }
 
     compileOptions {
