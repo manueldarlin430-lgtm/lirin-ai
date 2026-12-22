@@ -112,7 +112,7 @@ class MainActivity : Activity() {
                     if (releida == clave) {
                         Toast.makeText(this, "Clave de Gemini guardada solo en este telefono.", Toast.LENGTH_LONG).show()
                         agregarMensaje("LIRIN", "Listo, Daniel: tu clave de Gemini quedo guardada solo en este telefono. Ahora el chat usa Gemini primero; si Gemini falla, paso a los servidores gratis.", false)
-                        estado.text = "En linea: Gemini + respaldo gratis"
+                        estado.text = "Conectado a Gemini (conexion principal)"
                     } else {
                         Toast.makeText(this, "No se pudo guardar la clave. Intenta otra vez.", Toast.LENGTH_LONG).show()
                     }
@@ -122,7 +122,7 @@ class MainActivity : Activity() {
                 getSharedPreferences("lirin_ajustes", Context.MODE_PRIVATE)
                     .edit().remove("gemini_api_key").apply()
                 Toast.makeText(this, "Clave borrada. LIRIN sigue gratis sin clave.", Toast.LENGTH_LONG).show()
-                estado.text = "En linea: IA + imagenes + busqueda, gratis sin clave"
+                estado.text = "Servidor gratis de respaldo (sin clave de Gemini)"
             }
             .setNegativeButton("Cancelar", null)
             .show()
@@ -145,8 +145,8 @@ class MainActivity : Activity() {
         estado = TextView(this)
         estado.text = when {
             !hayInternet() -> "Sin internet: conecta Wi-Fi o datos para usar LIRIN en linea"
-            claveGemini().isNotEmpty() -> "En linea: Gemini + respaldo gratis"
-            else -> "En linea: IA + imagenes + busqueda, gratis sin clave"
+            claveGemini().isNotEmpty() -> "Conectado a Gemini (conexion principal)"
+            else -> "Servidor gratis de respaldo (sin clave de Gemini)"
         }
         estado.textSize = 15f
         estado.setTextColor(Color.parseColor("#BFDBFE"))
@@ -288,7 +288,7 @@ class MainActivity : Activity() {
                 historial.add(Pair("assistant", r.first))
                 while (historial.size > 12) historial.removeAt(0)
                 runOnUiThread {
-                    ocupado(false, "En linea - respondio " + r.second)
+                    ocupado(false, if (r.second == "Gemini") "Conectado a Gemini" else "Servidor gratis de respaldo (" + r.second + ")")
                     agregarMensaje("LIRIN (" + r.second + ")", r.first, false)
                 }
             } catch (e: Throwable) {
