@@ -97,7 +97,7 @@ jobs:
               respuesta = "".join(partes).strip()
               print("Duck.ai RESPUESTA: " + respuesta[:300])
               return codigo == 200 and len(respuesta) > 2
-          def imagen(nombre, base):
+          def generico(nombre, url, datos=None):               codigo, texto, _ = pedir(url, datos, {"Content-Type": "application/json"} if datos else None)               print(nombre + " HTTP " + str(codigo) + ": " + texto[:500].replace(chr(10), " "))               if codigo != 200:                   return False               bajo = texto.lower()               return "santo domingo" in bajo and "error" not in bajo[:60]           def pollinations_post():               cuerpo = json.dumps({"model": "openai", "messages": [{"role": "user", "content": "Responde en espanol. " + PREGUNTA}]}).encode("utf-8")               return generico("Pollinations POST openai", "https://text.pollinations.ai/openai", cuerpo)           def imagen(nombre, base):
               prompt = urllib.parse.quote("un faro azul al atardecer en Santo Domingo, estilo ilustracion")
               url = base + prompt + "?width=768&height=768&seed=42&nologo=true&referrer=lirin-ai"
               codigo, crudo, cab = pedir(url, binario=True)
@@ -135,7 +135,7 @@ jobs:
           for nombre, funcion in [("Pollinations openai", lambda: pollinations("openai")),
                                   ("LLM7 fast", lambda: llm7("fast")),
                                   ("LLM7 default", lambda: llm7("default")),
-                                  ("Duck.ai", duckai)]:
+                                  ("Duck.ai", duckai),                                   ("Pollinations POST", pollinations_post),                                   ("Kastg", lambda: generico("Kastg", "https://api.kastg.xyz/api/ai/chatgptV4?prompt=" + urllib.parse.quote(PREGUNTA))),                                   ("Siputzx", lambda: generico("Siputzx", "https://api.siputzx.my.id/api/ai/gpt3?prompt=" + urllib.parse.quote(PREGUNTA))),                                   ("Ryzendesu", lambda: generico("Ryzendesu", "https://api.ryzendesu.vip/api/ai/chatgpt?text=" + urllib.parse.quote(PREGUNTA))),                                   ("Vreden", lambda: generico("Vreden", "https://api.vreden.my.id/api/ai/chatgpt?query=" + urllib.parse.quote(PREGUNTA))) ]:
               try:
                   resultados_ia.append((nombre, bool(funcion())))
               except Exception as e:
