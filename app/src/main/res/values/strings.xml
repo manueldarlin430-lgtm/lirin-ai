@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">LIRIN AI</string>
+    <string name="tagline">Tu asistente personal integral, rápido y accesible</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_brain">Cerebro</string>
+    <string name="nav_video">Video</string>
+    <string name="nav_voices">Voces</string>
+    <string name="nav_studies">Estudios</string>
+    <string name="nav_profile">Perfil</string>
+    <string name="sign_in_google">Continuar con Google</string>
+    <string name="data_saver_title">Ahorro de datos</string>
+    <string name="offline_banner">Sin conexión · Guardando borradores localmente</string>
+</resources>

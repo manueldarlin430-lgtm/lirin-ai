@@ -1,0 +1,280 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Red de seguridad global: denegar todo por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.preferredTone in ['cercano', 'profesional', 'academico', 'conciso'] &&
+             data.dataSaverDefault is bool &&
+             data.shortResponsesDefault is bool &&
+             data.largeTextEnabled is bool &&
+             data.privacyConsentAccepted is bool &&
+             data.estimatedBytesSaved is int && data.estimatedBytesSaved >= 0 && data.estimatedBytesSaved <= 10000000000 &&
+             data.estimatedBytesUsed is int && data.estimatedBytesUsed >= 0 && data.estimatedBytesUsed <= 10000000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBrainConversation(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.mode in ['general', 'profundo', 'rapido'] &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 240 &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBrainMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.role in ['user', 'model'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 12000 &&
+             data.modelUsed is string && data.modelUsed.size() <= 80 &&
+             data.thinkingMode is bool &&
+             data.syncedFromDraft is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidVideoProject(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 1000 &&
+             data.style in ['cinematografico', 'animacion', 'documental', 'minimalista', 'educativo'] &&
+             data.aspectRatio in ['16:9', '9:16'] &&
+             data.durationSeconds is int && data.durationSeconds >= 4 && data.durationSeconds <= 15 &&
+             data.status in ['generando', 'listo', 'en_cola_wifi', 'error'] &&
+             data.storyboardSummary is string && data.storyboardSummary.size() <= 6000 &&
+             data.sceneCaptions is list && data.sceneCaptions.size() <= 12 &&
+             (data.sceneCaptions.size() == 0 || data.sceneCaptions[0] is string) &&
+             data.videoSummary is string && data.videoSummary.size() <= 4000 &&
+             data.qualityMode in ['ahorro', 'alta'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVoiceClip(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.transcript is string && data.transcript.size() >= 1 && data.transcript.size() <= 6000 &&
+             data.voiceProfile is string && data.voiceProfile.size() >= 1 && data.voiceProfile.size() <= 60 &&
+             data.kind in ['tts', 'vivo'] &&
+             data.speechRate is number && data.speechRate >= 0.5 && data.speechRate <= 2.0 &&
+             data.speechPitch is number && data.speechPitch >= 0.5 && data.speechPitch <= 2.0 &&
+             data.localFileName is string && data.localFileName.size() <= 160 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidStudySession(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 140 &&
+             data.level in ['basico', 'intermedio', 'avanzado'] &&
+             data.summary is string && data.summary.size() <= 8000 &&
+             data.stepByStepGuide is string && data.stepByStepGuide.size() <= 8000 &&
+             data.flashcards is list && data.flashcards.size() <= 20 &&
+             (data.flashcards.size() == 0 || data.flashcards[0] is map) &&
+             data.quizQuestions is list && data.quizQuestions.size() <= 15 &&
+             (data.quizQuestions.size() == 0 || data.quizQuestions[0] is map) &&
+             data.studyPlanTasks is list && data.studyPlanTasks.size() <= 20 &&
+             (data.studyPlanTasks.size() == 0 || data.studyPlanTasks[0] is map) &&
+             data.completedQuizzes is int && data.completedQuizzes >= 0 && data.completedQuizzes <= 1000 &&
+             data.bestScorePercent is int && data.bestScorePercent >= 0 && data.bestScorePercent <= 100 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'preferredTone', 'dataSaverDefault',
+                         'shortResponsesDefault', 'largeTextEnabled', 'privacyConsentAccepted',
+                         'estimatedBytesSaved', 'estimatedBytesUsed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'preferredTone', 'dataSaverDefault',
+                         'shortResponsesDefault', 'largeTextEnabled', 'privacyConsentAccepted',
+                         'estimatedBytesSaved', 'estimatedBytesUsed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'preferredTone', 'dataSaverDefault',
+                         'shortResponsesDefault', 'largeTextEnabled', 'privacyConsentAccepted',
+                         'estimatedBytesSaved', 'estimatedBytesUsed', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /conversations/{conversationId} {
+        allow get: if isOwner(userId) && isValidId(conversationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'mode', 'lastMessagePreview',
+                           'messageCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'mode', 'lastMessagePreview',
+                           'messageCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidBrainConversation(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(conversationId) &&
+                         isValidBrainConversation(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'mode', 'lastMessagePreview', 'messageCount', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(conversationId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(conversationId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(conversationId) &&
+                           isValidId(messageId) &&
+                           incoming().userId == request.auth.uid &&
+                           incoming().keys().hasAll([
+                             'userId', 'role', 'text', 'modelUsed',
+                             'thinkingMode', 'syncedFromDraft', 'createdAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'role', 'text', 'modelUsed',
+                             'thinkingMode', 'syncedFromDraft', 'createdAt'
+                           ]) &&
+                           isValidBrainMessage(incoming());
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+        }
+      }
+
+      match /videos/{videoId} {
+        allow get: if isOwner(userId) && isValidId(videoId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(videoId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'prompt', 'style', 'aspectRatio', 'durationSeconds',
+                           'status', 'storyboardSummary', 'sceneCaptions', 'videoSummary',
+                           'qualityMode', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'prompt', 'style', 'aspectRatio', 'durationSeconds',
+                           'status', 'storyboardSummary', 'sceneCaptions', 'videoSummary',
+                           'qualityMode', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidVideoProject(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(videoId) &&
+                         isValidVideoProject(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'storyboardSummary', 'sceneCaptions', 'videoSummary', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(videoId);
+      }
+
+      match /voices/{voiceId} {
+        allow get: if isOwner(userId) && isValidId(voiceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(voiceId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'transcript', 'voiceProfile', 'kind',
+                           'speechRate', 'speechPitch', 'localFileName', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'transcript', 'voiceProfile', 'kind',
+                           'speechRate', 'speechPitch', 'localFileName', 'createdAt'
+                         ]) &&
+                         isValidVoiceClip(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(voiceId);
+      }
+
+      match /studySessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'topic', 'level', 'summary', 'stepByStepGuide',
+                           'flashcards', 'quizQuestions', 'studyPlanTasks',
+                           'completedQuizzes', 'bestScorePercent', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'topic', 'level', 'summary', 'stepByStepGuide',
+                           'flashcards', 'quizQuestions', 'studyPlanTasks',
+                           'completedQuizzes', 'bestScorePercent', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidStudySession(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidStudySession(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'summary', 'stepByStepGuide', 'flashcards', 'quizQuestions',
+                           'studyPlanTasks', 'completedQuizzes', 'bestScorePercent', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+    }
+  }
+}

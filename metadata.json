@@ -1,0 +1,6 @@
+{
+  "name": "LIRIN AI",
+  "description": "Asistente personal integral en español con chat inteligente, razonamiento profundo, voz en vivo, texto a voz, estudio guiado, estudio de video y modo Ahorro de datos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

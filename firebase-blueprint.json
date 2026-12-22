@@ -1,0 +1,185 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil y preferencias de accesibilidad y ahorro de datos del usuario en LIRIN AI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID de Firebase Auth del usuario." },
+        "displayName": { "type": "string", "description": "Nombre visible del usuario." },
+        "email": { "type": "string", "description": "Correo electrónico de la cuenta." },
+        "preferredTone": { "type": "string", "enum": ["cercano", "profesional", "academico", "conciso"] },
+        "dataSaverDefault": { "type": "boolean", "description": "Modo ahorro de datos activado por defecto." },
+        "shortResponsesDefault": { "type": "boolean", "description": "Respuestas cortas para ahorrar datos." },
+        "largeTextEnabled": { "type": "boolean", "description": "Textos grandes para accesibilidad." },
+        "privacyConsentAccepted": { "type": "boolean", "description": "Consentimiento explícito de privacidad." },
+        "estimatedBytesSaved": { "type": "integer", "description": "Bytes estimados ahorrados." },
+        "estimatedBytesUsed": { "type": "integer", "description": "Bytes estimados consumidos." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "preferredTone",
+        "dataSaverDefault",
+        "shortResponsesDefault",
+        "largeTextEnabled",
+        "privacyConsentAccepted",
+        "estimatedBytesSaved",
+        "estimatedBytesUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BrainConversation": {
+      "title": "BrainConversation",
+      "description": "Conversación del módulo Cerebro con Gemini.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "mode": { "type": "string", "enum": ["general", "profundo", "rapido"] },
+        "lastMessagePreview": { "type": "string" },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "mode", "lastMessagePreview", "messageCount", "createdAt", "updatedAt"]
+    },
+    "BrainMessage": {
+      "title": "BrainMessage",
+      "description": "Mensaje dentro de una conversación de Cerebro.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "modelUsed": { "type": "string" },
+        "thinkingMode": { "type": "boolean" },
+        "syncedFromDraft": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "text", "modelUsed", "thinkingMode", "syncedFromDraft", "createdAt"]
+    },
+    "VideoProject": {
+      "title": "VideoProject",
+      "description": "Proyecto de video creado o analizado en el estudio de video.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "prompt": { "type": "string" },
+        "style": { "type": "string", "enum": ["cinematografico", "animacion", "documental", "minimalista", "educativo"] },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16"] },
+        "durationSeconds": { "type": "integer" },
+        "status": { "type": "string", "enum": ["generando", "listo", "en_cola_wifi", "error"] },
+        "storyboardSummary": { "type": "string" },
+        "sceneCaptions": { "type": "array" },
+        "videoSummary": { "type": "string" },
+        "qualityMode": { "type": "string", "enum": ["ahorro", "alta"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "prompt",
+        "style",
+        "aspectRatio",
+        "durationSeconds",
+        "status",
+        "storyboardSummary",
+        "sceneCaptions",
+        "videoSummary",
+        "qualityMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VoiceClip": {
+      "title": "VoiceClip",
+      "description": "Audio o sesión de voz guardada en Voces.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "transcript": { "type": "string" },
+        "voiceProfile": { "type": "string" },
+        "kind": { "type": "string", "enum": ["tts", "vivo"] },
+        "speechRate": { "type": "number" },
+        "speechPitch": { "type": "number" },
+        "localFileName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "transcript",
+        "voiceProfile",
+        "kind",
+        "speechRate",
+        "speechPitch",
+        "localFileName",
+        "createdAt"
+      ]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "Sesión de estudio con guía, tarjetas, cuestionario y tareas.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "topic": { "type": "string" },
+        "level": { "type": "string", "enum": ["basico", "intermedio", "avanzado"] },
+        "summary": { "type": "string" },
+        "stepByStepGuide": { "type": "string" },
+        "flashcards": { "type": "array" },
+        "quizQuestions": { "type": "array" },
+        "studyPlanTasks": { "type": "array" },
+        "completedQuizzes": { "type": "integer" },
+        "bestScorePercent": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "topic",
+        "level",
+        "summary",
+        "stepByStepGuide",
+        "flashcards",
+        "quizQuestions",
+        "studyPlanTasks",
+        "completedQuizzes",
+        "bestScorePercent",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil y configuración por usuario."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/BrainConversation" },
+      "description": "Conversaciones guardadas de Cerebro."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/BrainMessage" },
+      "description": "Mensajes de una conversación de Cerebro."
+    },
+    "/users/{userId}/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoProject" },
+      "description": "Biblioteca de videos generados y resumidos."
+    },
+    "/users/{userId}/voices/{voiceId}": {
+      "schema": { "$ref": "#/entities/VoiceClip" },
+      "description": "Biblioteca de audios y transcripciones de voz."
+    },
+    "/users/{userId}/studySessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudySession" },
+      "description": "Temas, tarjetas, cuestionarios y planes de estudio."
+    }
+  }
+}
