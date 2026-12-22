@@ -1,6 +1,7 @@
 package com.example
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -11,6 +12,7 @@ import android.net.ConnectivityManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -19,6 +21,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -31,14 +34,13 @@ import java.net.URLEncoder
 import java.util.concurrent.Executors
 
 /**
- * LIRIN AI v1.2 en linea, gratis y sin clave secreta.
- * Chat IA: Pollinations (openai) -> LLM7 anonimo (fast) -> LLM7
- * (default) -> Duck.ai; si todos estan en limite, espera y reintenta
- * Pollinations. Imagen: Pollinations image -> gen.pollinations.ai.
- * Video: storyboard animado de 3 escenas (no hay conector de video
- * gratis sin clave activo; la app lo dice con la verdad). Las claves
- * y conectores internos de Muse no se pueden compartir.
- * Busqueda: DuckDuckGo y Wikipedia con fuente. Local solo es aviso.
+ * LIRIN AI v1.2 en linea y gratis. Sin clave: Pollinations -> LLM7
+ * -> Duck.ai en cadena. Con clave de Gemini pegada por Daniel en
+ * Ajustes (se guarda solo en su telefono, nunca en el repo ni en el
+ * APK), el chat usa Gemini primero y la cadena gratis de respaldo.
+ * Imagen: Pollinations image -> gen.pollinations.ai. Video:
+ * storyboard animado de 3 escenas, dicho con la verdad. Busqueda:
+ * DuckDuckGo y Wikipedia con fuente. Local solo es aviso.
  */
 class MainActivity : Activity() {
     private lateinit var mensajes: LinearLayout
@@ -69,6 +71,63 @@ class MainActivity : Activity() {
         return d
     }
 
+    private fun claveGemini(): String {
+        return getSharedPreferences("lirin_ajustes", Context.MODE_PRIVATE)
+            .getString("gemini_api_key", "")?.trim() ?: ""
+    }
+
+    private fun mostrarAjustes() {
+        val guardada = claveGemini().isNotEmpty()
+        val contenedor = LinearLayout(this)
+        contenedor.orientation = LinearLayout.VERTICAL
+        contenedor.setPadding(56, 36, 56, 8)
+        val explicacion = TextView(this)
+        explicacion.text = "Clave de Gemini (opcional)\n\n" +
+            "1. Consigue tu clave gratis en aistudio.google.com/apikey\n" +
+            "2. Copiala y pegala aqui abajo, una sola vez.\n" +
+            "3. Toca Guardar. La clave se guarda solo en este telefono: " +
+            "no va en el APK ni en GitHub y nadie mas la ve.\n\n" +
+            "Con clave, el chat usa Gemini. Sin clave, LIRIN sigue " +
+            "respondiendo gratis con Pollinations, LLM7 y Duck.ai.\n\n" +
+            if (guardada) "Estado: ya hay una clave guardada en este telefono. Pega otra para cambiarla."
+            else "Estado: todavia no hay clave guardada; estas usando los servidores gratis."
+        explicacion.textSize = 15f
+        contenedor.addView(explicacion)
+        val campo = EditText(this)
+        campo.hint = if (guardada) "Clave guardada (pega otra para cambiarla)" else "Pega aqui tu clave de Gemini"
+        campo.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        campo.setSingleLine(true)
+        contenedor.addView(campo)
+        AlertDialog.Builder(this)
+            .setTitle("Ajustes")
+            .setView(contenedor)
+            .setPositiveButton("Guardar") { _, _ ->
+                val clave = campo.text.toString().trim()
+                if (clave.isEmpty()) {
+                    Toast.makeText(this, "No pegaste ninguna clave; sigue el modo gratis.", Toast.LENGTH_LONG).show()
+                } else {
+                    getSharedPreferences("lirin_ajustes", Context.MODE_PRIVATE)
+                        .edit().putString("gemini_api_key", clave).apply()
+                    val releida = claveGemini()
+                    if (releida == clave) {
+                        Toast.makeText(this, "Clave de Gemini guardada solo en este telefono.", Toast.LENGTH_LONG).show()
+                        agregarMensaje("LIRIN", "Listo, Daniel: tu clave de Gemini quedo guardada solo en este telefono. Ahora el chat usa Gemini primero; si Gemini falla, paso a los servidores gratis.", false)
+                        estado.text = "En linea: Gemini + respaldo gratis"
+                    } else {
+                        Toast.makeText(this, "No se pudo guardar la clave. Intenta otra vez.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .setNeutralButton("Borrar clave") { _, _ ->
+                getSharedPreferences("lirin_ajustes", Context.MODE_PRIVATE)
+                    .edit().remove("gemini_api_key").apply()
+                Toast.makeText(this, "Clave borrada. LIRIN sigue gratis sin clave.", Toast.LENGTH_LONG).show()
+                estado.text = "En linea: IA + imagenes + busqueda, gratis sin clave"
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     private fun mostrarPantallaPrincipal() {
         val raiz = LinearLayout(this)
         raiz.orientation = LinearLayout.VERTICAL
@@ -84,8 +143,11 @@ class MainActivity : Activity() {
         titulo.setTypeface(null, Typeface.BOLD)
         encabezado.addView(titulo)
         estado = TextView(this)
-        estado.text = if (hayInternet()) "En linea: IA + imagenes + busqueda, gratis sin clave"
-            else "Sin internet: conecta Wi-Fi o datos para usar LIRIN en linea"
+        estado.text = when {
+            !hayInternet() -> "Sin internet: conecta Wi-Fi o datos para usar LIRIN en linea"
+            claveGemini().isNotEmpty() -> "En linea: Gemini + respaldo gratis"
+            else -> "En linea: IA + imagenes + busqueda, gratis sin clave"
+        }
         estado.textSize = 15f
         estado.setTextColor(Color.parseColor("#BFDBFE"))
         encabezado.addView(estado)
@@ -100,7 +162,8 @@ class MainActivity : Activity() {
         fila1.orientation = LinearLayout.HORIZONTAL
         fila1.setPadding(30, 8, 30, 0)
         fila1.addView(botonSecundario("Probar conexion") { probarConexion() })
-        fila1.addView(botonSecundario("Buscar en internet") { accionTexto { buscar(it) } })
+        fila1.addView(botonSecundario("Buscar") { accionTexto { buscar(it) } })
+        fila1.addView(botonSecundario("Ajustes") { mostrarAjustes() })
         raiz.addView(fila1)
         val fila2 = LinearLayout(this)
         fila2.orientation = LinearLayout.HORIZONTAL
@@ -129,7 +192,7 @@ class MainActivity : Activity() {
         fila.addView(btnEnviar, lp)
         raiz.addView(fila)
         setContentView(raiz)
-        agregarMensaje("LIRIN", "Hola, Daniel. Soy LIRIN AI v1.2 y trabajo en linea, gratis y sin clave: chat con Pollinations, LLM7 y Duck.ai en cadena; imagenes con Pollinations; busqueda con DuckDuckGo y Wikipedia mostrando la fuente. Video: te hago un storyboard animado de 3 escenas, porque no hay conector de video gratis sin clave activo (las claves internas de Muse no se pueden compartir). Toca Probar conexion para ver la prueba en vivo.", false)
+        agregarMensaje("LIRIN", "Hola, Daniel. Soy LIRIN AI v1.2 y trabajo en linea, gratis y sin clave: chat con Pollinations, LLM7 y Duck.ai en cadena; imagenes con Pollinations; busqueda con DuckDuckGo y Wikipedia mostrando la fuente. Si quieres usar Gemini, toca Ajustes y pega tu clave una vez: se guarda solo en tu telefono. Video: storyboard animado de 3 escenas, porque no hay conector de video gratis sin clave activo. Toca Probar conexion para ver la prueba en vivo.", false)
     }
 
     private fun botonSecundario(texto: String, accion: () -> Unit): Button {
@@ -207,7 +270,7 @@ class MainActivity : Activity() {
 
     private fun avisoSinInternet() {
         ocupado(false, "Sin internet")
-        agregarMensaje("LIRIN", "No hay internet ahora mismo. LIRIN AI v1.2 trabaja en linea: conecta Wi-Fi o datos moviles y vuelve a intentarlo. Este aviso local es solo eso, un aviso; la IA, las imagenes y la busqueda estan en los servidores gratis.", false)
+        agregarMensaje("LIRIN", "No hay internet ahora mismo. LIRIN AI v1.2 trabaja en linea: conecta Wi-Fi o datos moviles y vuelve a intentarlo. Este aviso local es solo eso, un aviso; la IA, las imagenes y la busqueda estan en los servidores.", false)
     }
 
     private fun enviar() {
@@ -216,7 +279,7 @@ class MainActivity : Activity() {
         entrada.setText("")
         agregarMensaje("Tu", pregunta, true)
         if (!hayInternet()) { avisoSinInternet(); return }
-        ocupado(true, "Consultando servidores de IA gratis...")
+        ocupado(true, "Consultando servidores de IA...")
         ejecutor.execute {
             val intentos = StringBuilder()
             try {
@@ -233,12 +296,12 @@ class MainActivity : Activity() {
                     val s = buscarInternet(pregunta, intentos)
                     runOnUiThread {
                         ocupado(false, "IA en limite - respuesta de busqueda")
-                        agregarMensaje("LIRIN (busqueda)", "Los servidores de IA estan en su limite gratis en este momento, asi que busque en internet:\n\n" + s + "\n\nIntentos:\n" + intentos.toString(), false)
+                        agregarMensaje("LIRIN (busqueda)", "Los servidores de IA estan en su limite en este momento, asi que busque en internet:\n\n" + s + "\n\nIntentos:\n" + intentos.toString(), false)
                     }
                 } catch (e2: Throwable) {
                     runOnUiThread {
                         ocupado(false, "Servidores en limite, intenta de nuevo")
-                        agregarMensaje("LIRIN", "No pude conectar con los servidores gratis en este momento. Espera un minuto y pregunta otra vez.\n\nIntentos:\n" + intentos.toString(), false)
+                        agregarMensaje("LIRIN", "No pude conectar con los servidores en este momento. Espera un minuto y pregunta otra vez.\n\nIntentos:\n" + intentos.toString(), false)
                     }
                 }
             }
@@ -328,12 +391,13 @@ class MainActivity : Activity() {
 
     private fun probarConexion() {
         if (!hayInternet()) { avisoSinInternet(); return }
-        ocupado(true, "Probando servidores gratis...")
+        ocupado(true, "Probando servidores...")
         agregarMensaje("Tu", "Probar conexion", true)
         ejecutor.execute {
             val intentos = StringBuilder()
             val informe = StringBuilder()
             informe.append("PRUEBA EN VIVO LIRIN AI v1.2\n")
+            informe.append(if (claveGemini().isNotEmpty()) "Clave de Gemini: guardada en este telefono (no se muestra).\n" else "Clave de Gemini: no hay; prueba en modo gratis sin clave.\n")
             informe.append("Pregunta IA: Cual es la capital de Republica Dominicana? Responde en espanol en una frase.\n")
             try {
                 val r = preguntarIA("Cual es la capital de Republica Dominicana? Responde en espanol en una frase.", intentos)
@@ -371,14 +435,19 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------- Cadena de IA gratis sin clave secreta ----------
+    // ---------- Cadena de IA: Gemini con clave del telefono, o gratis ----------
 
     private fun preguntarIA(pregunta: String, intentos: StringBuilder): Pair<String, String> {
-        val cadena: List<Pair<String, () -> String>> = listOf(
-            Pair("Pollinations") { pollinations(pregunta) },
-            Pair("LLM7 fast") { llm7("fast", pregunta) },
-            Pair("LLM7") { llm7("default", pregunta) },
-            Pair("Duck.ai") { duckAi(pregunta) })
+        val cadena = mutableListOf<Pair<String, () -> String>>()
+        if (claveGemini().isNotEmpty()) {
+            cadena.add(Pair("Gemini") { gemini(pregunta) })
+        } else {
+            intentos.append("- Gemini: sin clave guardada, uso servidores gratis\n")
+        }
+        cadena.add(Pair("Pollinations") { pollinations(pregunta) })
+        cadena.add(Pair("LLM7 fast") { llm7("fast", pregunta) })
+        cadena.add(Pair("LLM7") { llm7("default", pregunta) })
+        cadena.add(Pair("Duck.ai") { duckAi(pregunta) })
         for ((nombre, funcion) in cadena) {
             try {
                 val t = funcion()
@@ -397,6 +466,47 @@ class MainActivity : Activity() {
 
     private fun sistema(): String {
         return "Eres LIRIN AI, un asistente amable creado para Daniel. Responde siempre en espanol claro y util. Si no sabes algo actual, dilo con honestidad."
+    }
+
+    private fun gemini(pregunta: String): String {
+        val clave = claveGemini()
+        if (clave.isEmpty()) throw Exception("sin clave guardada")
+        val contenidos = JSONArray()
+        for (h in historial) {
+            val partes = JSONArray().put(JSONObject().put("text", h.second.take(1200)))
+            contenidos.put(JSONObject()
+                .put("role", if (h.first == "user") "user" else "model")
+                .put("parts", partes))
+        }
+        contenidos.put(JSONObject().put("role", "user")
+            .put("parts", JSONArray().put(JSONObject().put("text", pregunta))))
+        val cuerpo = JSONObject()
+            .put("systemInstruction", JSONObject().put("parts",
+                JSONArray().put(JSONObject().put("text", sistema()))))
+            .put("contents", contenidos)
+            .toString()
+        var ultimoError: Throwable? = null
+        for (modelo in listOf("gemini-2.5-flash", "gemini-2.0-flash")) {
+            try {
+                val url = "https://generativelanguage.googleapis.com/v1beta/models/" + modelo + ":generateContent"
+                val respuesta = httpPost(url, cuerpo, null, null, clave)
+                val candidatos = JSONObject(respuesta).optJSONArray("candidates")
+                    ?: throw Exception("respuesta sin candidates")
+                if (candidatos.length() == 0) throw Exception("respuesta vacia")
+                val partes = candidatos.getJSONObject(0).optJSONObject("content")
+                    ?.optJSONArray("parts") ?: throw Exception("respuesta sin partes")
+                val sb = StringBuilder()
+                for (i in 0 until partes.length()) {
+                    sb.append(partes.optJSONObject(i)?.optString("text", "") ?: "")
+                }
+                val texto = sb.toString().trim()
+                if (texto.length < 2) throw Exception("respuesta vacia")
+                return texto
+            } catch (e: Throwable) {
+                ultimoError = e
+            }
+        }
+        throw ultimoError ?: Exception("Gemini no respondio")
     }
 
     private fun pollinations(pregunta: String): String {
@@ -423,7 +533,7 @@ class MainActivity : Activity() {
         }
         mensajesJson.put(JSONObject().put("role", "user").put("content", pregunta))
         val cuerpo = JSONObject().put("model", modelo).put("messages", mensajesJson).toString()
-        val respuesta = httpPost("https://api.llm7.io/v1/chat/completions", cuerpo, "Bearer unused", null)
+        val respuesta = httpPost("https://api.llm7.io/v1/chat/completions", cuerpo, "Bearer unused", null, null)
         val choices = JSONObject(respuesta).optJSONArray("choices") ?: throw Exception("respuesta sin choices")
         if (choices.length() == 0) throw Exception("respuesta vacia")
         val texto = choices.getJSONObject(0).optJSONObject("message")?.optString("content", "")?.trim() ?: ""
@@ -448,7 +558,7 @@ class MainActivity : Activity() {
         val mensajesJson = JSONArray()
         mensajesJson.put(JSONObject().put("role", "user").put("content", sistema() + " " + pregunta))
         val cuerpo = JSONObject().put("model", "gpt-4o-mini").put("messages", mensajesJson).toString()
-        val respuesta = httpPost("https://duckduckgo.com/duckchat/v1/chat", cuerpo, null, token)
+        val respuesta = httpPost("https://duckduckgo.com/duckchat/v1/chat", cuerpo, null, token, null)
         val sb = StringBuilder()
         for (linea in respuesta.lines()) {
             if (linea.startsWith("data:")) {
@@ -622,12 +732,13 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun httpPost(url: String, cuerpo: String, autorizacion: String?, tokenDuck: String?): String {
+    private fun httpPost(url: String, cuerpo: String, autorizacion: String?, tokenDuck: String?, claveGemini: String?): String {
         val conexion = preparar(url)
         conexion.requestMethod = "POST"
         conexion.doOutput = true
         conexion.setRequestProperty("Content-Type", "application/json; charset=utf-8")
         if (autorizacion != null) conexion.setRequestProperty("Authorization", autorizacion)
+        if (claveGemini != null) conexion.setRequestProperty("x-goog-api-key", claveGemini)
         if (tokenDuck != null) {
             conexion.setRequestProperty("x-vqd-4", tokenDuck)
             conexion.setRequestProperty("Accept", "text/event-stream")
