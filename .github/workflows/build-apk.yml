@@ -1,0 +1,61 @@
+name: Compilar LIRIN AI APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Instalar plataforma Android
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-37" "build-tools;36.0.0"
+      - name: Generar clave de firma temporal
+        run: |
+          PASS=$(openssl rand -hex 16)
+          echo "::add-mask::$PASS"
+          echo "STORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          keytool -genkeypair -keystore my-upload-key.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=LIRIN AI, O=Daniel, C=DO"
+      - name: Compilar release
+        env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          GEMINI_API_KEY: ''
+        run: |
+          [ -f .env ] || cp .env.example .env 2>/dev/null || touch .env
+          chmod +x gradlew
+          ./gradlew assembleRelease --stacktrace
+      - name: Firmar v1+v2 y verificar
+        run: |
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -f -p 4 "$APK" aligned.apk
+          "$BT/apksigner" sign --ks my-upload-key.jks --ks-key-alias upload --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false --out LIRIN-AI.apk aligned.apk
+          "$BT/apksigner" verify --verbose LIRIN-AI.apk
+          "$BT/aapt" dump badging LIRIN-AI.apk | tee badging.txt
+          grep -q "sdkVersion:'21'" badging.txt
+          grep -q "targetSdkVersion:'28'" badging.txt
+          grep -q "versionCode='4'" badging.txt
+          grep -q "versionName='2.0'" badging.txt
+          grep -q "application-label:'LIRIN AI'" badging.txt
+          if grep -qi debuggable badging.txt; then echo 'ERROR debuggable'; exit 1; fi
+          ls -l LIRIN-AI.apk; sha256sum LIRIN-AI.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LIRIN-AI
+          path: LIRIN-AI.apk
+      - name: Publicar release v2.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v2.0 > /dev/null 2>&1 || gh release create v2.0 --title "LIRIN AI v2.0" --notes "LIRIN AI completa nueva desde Google AI Studio. Release no depurable, minSdk 21, targetSdk 28, firma v1+v2, icono PNG. Si el telefono tiene el APK viejo con otra firma, desinstalarlo primero."
+          gh release upload v2.0 LIRIN-AI.apk --clobber
