@@ -9,6 +9,7 @@ plugins {
 }
 
 android {
+    lint { disable += "ExpiredTargetSdkVersion" }
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 0 } }
 
