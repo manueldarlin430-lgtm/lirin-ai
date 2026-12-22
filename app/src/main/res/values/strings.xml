@@ -10,4 +10,4 @@
     <string name="sign_in_google">Continuar con Google</string>
     <string name="data_saver_title">Ahorro de datos</string>
     <string name="offline_banner">Sin conexión · Guardando borradores localmente</string>
-</resources>
+<string name="default_web_client_id" translatable="false"></string></resources>
