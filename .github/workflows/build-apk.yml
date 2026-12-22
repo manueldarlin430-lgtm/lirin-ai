@@ -126,7 +126,7 @@ jobs:
           for nombre, funcion in [("Pollinations openai", lambda: pollinations("openai")),
                                   ("Pollinations POST", pollinations_post),
                                   ("LLM7 fast", lambda: llm7("fast")),
-                                  ("LLM7 default", lambda: llm7("default")),
+                                  ("LLM7 default tras espera 65s", lambda: (time.sleep(65), llm7("default"))[1]),
                                   ("Duck.ai", duckai),
                                   ("Kastg", lambda: generico("Kastg", "https://api.kastg.xyz/api/ai/chatgptV4?prompt=" + q)),
                                   ("Siputzx", lambda: generico("Siputzx", "https://api.siputzx.my.id/api/ai/gpt3?prompt=" + q)),
