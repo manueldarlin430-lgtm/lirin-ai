@@ -517,7 +517,7 @@ class MainActivity : Activity() {
         }
         contexto.append("Usuario: ").append(pregunta)
         val codificado = URLEncoder.encode(contexto.toString().take(3000), "UTF-8").replace("+", "%20").replace("*", "%2A")
-        val texto = httpGet("https://text.pollinations.ai/" + codificado + "?model=gemini&referrer=lirin-ai").trim()
+        val texto = httpGet("https://text.pollinations.ai/" + codificado + "?model=gpt-oss&referrer=lirin-ai").trim()
         val bajo = texto.lowercase()
         if (texto.length < 2 || bajo.startsWith("<!doctype") || bajo.startsWith("<html") || bajo.contains("free limit") || bajo.contains("\"error\"")) {
             throw Exception("respuesta no valida o limite alcanzado")
