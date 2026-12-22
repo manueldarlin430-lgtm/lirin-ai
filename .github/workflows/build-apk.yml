@@ -42,7 +42,7 @@ jobs:
           "$BT/apksigner" sign --ks my-upload-key.jks --ks-key-alias upload --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false --out LIRIN-AI.apk aligned.apk
           "$BT/apksigner" verify --verbose LIRIN-AI.apk
           "$BT/aapt" dump badging LIRIN-AI.apk | tee badging.txt
-          grep -q "sdkVersion:'23'" badging.txt
+          grep -q "sdkVersion:'24'" badging.txt
           grep -q "targetSdkVersion:'28'" badging.txt
           grep -q "versionCode='4'" badging.txt
           grep -q "versionName='2.0'" badging.txt
@@ -57,5 +57,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v2.0 > /dev/null 2>&1 || gh release create v2.0 --title "LIRIN AI v2.0" --notes "LIRIN AI completa nueva desde Google AI Studio. Release no depurable, minSdk 23, targetSdk 28, firma v1+v2, icono PNG. Si el telefono tiene el APK viejo con otra firma, desinstalarlo primero."
+          gh release view v2.0 > /dev/null 2>&1 || gh release create v2.0 --title "LIRIN AI v2.0" --notes "LIRIN AI completa nueva desde Google AI Studio. Release no depurable, minSdk 24, targetSdk 28, firma v1+v2, icono PNG. Si el telefono tiene el APK viejo con otra firma, desinstalarlo primero."
           gh release upload v2.0 LIRIN-AI.apk --clobber
