@@ -1,12 +1,5 @@
 package com.example.ui.screens
 
-import android.Manifest
-import android.app.Activity
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.speech.RecognizerIntent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Share
@@ -43,6 +37,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,7 +55,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.example.core.MediaUtils
 import com.example.core.NetworkStatus
 import com.example.core.VoicePlaybackState
@@ -71,7 +65,6 @@ import com.example.data.UiState
 import com.example.ui.BrainStreamState
 import com.example.ui.components.FormattedAiText
 import com.example.ui.components.FriendlyNoticeCard
-import java.util.Locale
 
 @Composable
 fun BrainScreen(
@@ -88,12 +81,13 @@ fun BrainScreen(
     onDeleteConversation: (String) -> Unit,
     onSendMessage: (String) -> Unit,
     onSpeakAloud: (String) -> Unit,
-    onStopSpeaking: () -> Unit
+    onStopSpeaking: () -> Unit,
+    onOpenFullListen: (onApplyText: (String) -> Unit) -> Unit,
+    onOpenConnectionGuide: () -> Unit
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var inputText by rememberSaveable { mutableStateOf("") }
-    var voiceNotice by remember { mutableStateOf<String?>(null) }
     var copiedNotice by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
@@ -105,41 +99,6 @@ fun BrainScreen(
         }
     }
 
-    val speechLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            val spoken = matches?.firstOrNull().orEmpty()
-            if (spoken.isNotBlank()) {
-                inputText = if (inputText.isBlank()) spoken else "$inputText $spoken"
-            }
-        }
-    }
-
-    val launchDictation = {
-        try {
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-419")
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla tu pregunta para LIRIN AI")
-            }
-            speechLauncher.launch(intent)
-        } catch (_: Exception) {
-            voiceNotice = "Este dispositivo o emulador no tiene dictado por voz de Google instalado. Puedes escribir tu consulta o usar Voces."
-        }
-    }
-
-    val micPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            launchDictation()
-        } else {
-            voiceNotice = "Permiso de micrófono denegado. Puedes escribir directamente."
-        }
-    }
-
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -147,10 +106,9 @@ fun BrainScreen(
                 .widthIn(max = 720.dp)
                 .align(Alignment.TopCenter)
         ) {
-            // Historial de conversaciones
             val conversations = (conversationsState as? UiState.Success)?.data ?: emptyList()
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {
@@ -159,11 +117,7 @@ fun BrainScreen(
                         onClick = onNewConversation,
                         label = { Text("Nueva charla") },
                         leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         },
                         modifier = Modifier.testTag("brain_new_chat_chip")
                     )
@@ -189,7 +143,6 @@ fun BrainScreen(
                 }
             }
 
-            // Selector de modo de razonamiento
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -199,27 +152,20 @@ fun BrainScreen(
                         selected = selectedMode == mode,
                         onClick = { onSelectMode(mode) },
                         label = { Text(mode.label) },
-                        leadingIcon = if (mode == BrainMode.PROFUNDO) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Rounded.Psychology,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                        leadingIcon = when (mode) {
+                            BrainMode.INTERNET -> {
+                                { Icon(Icons.Rounded.Language, contentDescription = null, modifier = Modifier.size(18.dp)) }
                             }
-                        } else null,
+                            BrainMode.PROFUNDO -> {
+                                { Icon(Icons.Rounded.Psychology, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                            }
+                            else -> null
+                        },
                         modifier = Modifier.testTag("brain_mode_${mode.key}")
                     )
                 }
             }
 
-            if (voiceNotice != null) {
-                FriendlyNoticeCard(
-                    message = voiceNotice!!,
-                    onDismiss = { voiceNotice = null },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                )
-            }
             if (copiedNotice) {
                 FriendlyNoticeCard(
                     message = "Respuesta copiada al portapapeles.",
@@ -228,7 +174,6 @@ fun BrainScreen(
                 )
             }
 
-            // Lista de mensajes
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -240,40 +185,44 @@ fun BrainScreen(
                 if (messages.isEmpty() && streamState is BrainStreamState.Idle) {
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             shape = RoundedCornerShape(22.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
                                 modifier = Modifier.padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    text = "Cerebro · ${selectedMode.label}",
-                                    style = MaterialTheme.typography.titleLarge
-                                )
+                                Text("Cerebro · ${selectedMode.label}", style = MaterialTheme.typography.titleLarge)
                                 Text(
                                     text = when (selectedMode) {
+                                        BrainMode.INTERNET ->
+                                            "Conectado a internet real con Búsqueda de Google y Gemini: investiga noticias actuales, responde con fecha y entrega enlaces reales de fuentes."
                                         BrainMode.PROFUNDO ->
-                                            "Modo de razonamiento profundo activo (Pensamiento Alto). Ideal para problemas complejos, código, análisis o decisiones paso a paso."
+                                            "Modo de razonamiento profundo activo. Ideal para problemas complejos, análisis detallado o guiones avanzados."
                                         BrainMode.RAPIDO ->
-                                            "Modo rápido y ahorro de datos: respuestas directas y compactas."
+                                            "Modo rápido y ahorro de datos móviles: respuestas directas y compactas."
                                         BrainMode.GENERAL ->
                                             "Asistente integral con memoria de conversación guardada en tu cuenta."
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Text(
-                                    text = "Sugerencias rápidas:",
-                                    style = MaterialTheme.typography.labelLarge
-                                )
+
+                                OutlinedButton(
+                                    onClick = onOpenConnectionGuide,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Rounded.Language, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Probar internet en vivo / Ver guía")
+                                }
+
+                                Text("Consultas de ejemplo:", style = MaterialTheme.typography.labelLarge)
                                 listOf(
-                                    "Organiza mi semana con metas realistas",
-                                    "Explícame cómo funciona la inteligencia artificial paso a paso",
-                                    "Ayúdame a redactar un correo claro y amable"
+                                    "¿Cuáles son las noticias más importantes de hoy con fecha y fuentes?",
+                                    "Investiga el precio actual del dólar hoy y cita las fuentes",
+                                    "Organiza mi semana con metas claras y prácticas"
                                 ).forEach { suggestion ->
                                     Surface(
                                         onClick = { onSendMessage(suggestion) },
@@ -318,9 +267,7 @@ fun BrainScreen(
                     is BrainStreamState.Thinking -> {
                         item {
                             Card(
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surface
-                                ),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                                 shape = RoundedCornerShape(18.dp)
                             ) {
                                 Row(
@@ -328,15 +275,12 @@ fun BrainScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.5.dp
-                                    )
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp)
                                     Text(
-                                        text = if (selectedMode == BrainMode.PROFUNDO) {
-                                            "Analizando en profundidad..."
-                                        } else {
-                                            "Pensando respuesta..."
+                                        text = when (selectedMode) {
+                                            BrainMode.INTERNET -> "Buscando noticias y datos actuales en internet..."
+                                            BrainMode.PROFUNDO -> "Analizando en profundidad..."
+                                            else -> "Pensando respuesta..."
                                         },
                                         style = MaterialTheme.typography.bodyMedium
                                     )
@@ -359,41 +303,31 @@ fun BrainScreen(
                         }
                     }
                     is BrainStreamState.Error -> {
-                        item {
-                            FriendlyNoticeCard(message = st.message, isError = true)
-                        }
+                        item { FriendlyNoticeCard(message = st.message, isError = true) }
                     }
                     is BrainStreamState.Idle -> Unit
                 }
             }
 
-            // Barra inferior de entrada
             Surface(
                 tonalElevation = 3.dp,
                 color = MaterialTheme.colorScheme.surface,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     IconButton(
                         onClick = {
-                            val granted = ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.RECORD_AUDIO
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (granted) launchDictation()
-                            else micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            onOpenFullListen { spoken ->
+                                inputText = if (inputText.isBlank()) spoken else "$inputText $spoken"
+                            }
                         },
                         modifier = Modifier.testTag("brain_dictation_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Mic,
-                            contentDescription = "Dictar pregunta por voz"
-                        )
+                        Icon(Icons.Rounded.Mic, contentDescription = "Escuchar completo antes de enviar")
                     }
 
                     OutlinedTextField(
@@ -401,7 +335,7 @@ fun BrainScreen(
                         onValueChange = { inputText = it },
                         placeholder = {
                             Text(
-                                if (networkStatus.isOnline) "Escribe tu pregunta para LIRIN..."
+                                if (networkStatus.isOnline) "Pregunta o investiga en internet..."
                                 else "Sin red: se guardará como borrador..."
                             )
                         },
@@ -428,10 +362,7 @@ fun BrainScreen(
                             .height(52.dp)
                             .testTag("brain_send_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = "Enviar mensaje"
-                        )
+                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Enviar mensaje")
                     }
                 }
             }
@@ -450,16 +381,8 @@ private fun ChatBubble(
     onSpeak: () -> Unit,
     onStopSpeak: () -> Unit
 ) {
-    val bg = if (isUser) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surface
-    }
-    val fg = if (isUser) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+    val bg = if (isUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+    val fg = if (isUser) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -487,40 +410,23 @@ private fun ChatBubble(
                         )
                     }
                 }
-
                 if (isUser) {
-                    Text(
-                        text = text,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = fg
-                    )
+                    Text(text = text, style = MaterialTheme.typography.bodyLarge, color = fg)
                 } else {
                     FormattedAiText(text = text, color = fg)
                 }
-
                 if (!isUser && badge != "Escribiendo...") {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onCopy) {
-                            Icon(
-                                imageVector = Icons.Rounded.ContentCopy,
-                                contentDescription = "Copiar respuesta",
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = "Copiar", modifier = Modifier.size(20.dp))
                         }
                         IconButton(onClick = onShare) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
-                                contentDescription = "Compartir respuesta",
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Icon(Icons.Rounded.Share, contentDescription = "Compartir", modifier = Modifier.size(20.dp))
                         }
                         IconButton(onClick = if (isPlayingAudio) onStopSpeak else onSpeak) {
                             Icon(
-                                imageVector = if (isPlayingAudio) Icons.Rounded.Stop else Icons.Rounded.VolumeUp,
-                                contentDescription = if (isPlayingAudio) "Detener lectura" else "Escuchar en voz alta",
+                                if (isPlayingAudio) Icons.Rounded.Stop else Icons.Rounded.VolumeUp,
+                                contentDescription = if (isPlayingAudio) "Detener lectura" else "Escuchar",
                                 modifier = Modifier.size(20.dp)
                             )
                         }

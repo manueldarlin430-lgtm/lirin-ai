@@ -280,7 +280,7 @@ class LirinFirestoreRepository(
         }
     }
 
-    // --- VIDEO ---
+    // --- VIDEO Y REGISTRO ---
 
     fun observeVideos(userId: String): Flow<List<VideoProject>> = flow {
         checkUserMatch(userId)
@@ -307,14 +307,24 @@ class LirinFirestoreRepository(
             val payload = mapOf(
                 "userId" to userId,
                 "prompt" to project.prompt.trim().ifBlank { "Video" }.take(1000),
-                "style" to project.style,
+                "style" to project.style.take(40),
+                "visualMode" to project.visualMode,
                 "aspectRatio" to project.aspectRatio,
-                "durationSeconds" to project.durationSeconds.coerceIn(4L, 15L),
+                "durationSeconds" to project.durationSeconds.coerceIn(4L, 30L),
                 "status" to project.status,
                 "storyboardSummary" to project.storyboardSummary.take(6000),
                 "sceneCaptions" to project.sceneCaptions.take(12).map { it.take(300) },
+                "narrationText" to project.narrationText.take(3000),
                 "videoSummary" to project.videoSummary.take(4000),
                 "qualityMode" to project.qualityMode,
+                "charactersUsed" to project.charactersUsed.take(12).map { it.take(60) },
+                "voiceId" to project.voiceId.take(60),
+                "voiceName" to project.voiceName.take(80),
+                "prayerMode" to project.prayerMode,
+                "voiceLockPassed" to project.voiceLockPassed,
+                "voiceLockReason" to project.voiceLockReason.take(300),
+                "localVideoFileName" to project.localVideoFileName.take(160),
+                "localAudioFileName" to project.localAudioFileName.take(160),
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -333,6 +343,127 @@ class LirinFirestoreRepository(
         return try {
             checkUserMatch(userId)
             db.collection("users").document(userId).collection("videos").document(videoId)
+                .delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- ACTORES PROPIOS ---
+
+    fun observeActors(userId: String): Flow<List<CustomActor>> = flow {
+        checkUserMatch(userId)
+        val path = "users/$userId/actors"
+        emitAll(
+            db.collection("users").document(userId).collection("actors")
+                .orderBy("updatedAt", Query.Direction.DESCENDING)
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(CustomActor::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                }
+                .catch { error ->
+                    handleFlowError(error, userId, path)
+                    throw error
+                }
+        )
+    }
+
+    suspend fun saveCustomActor(userId: String, actor: CustomActor): Result<String> {
+        val path = "users/$userId/actors"
+        return try {
+            checkUserMatch(userId)
+            val docRef = db.collection("users").document(userId).collection("actors").document()
+            val payload = mapOf(
+                "userId" to userId,
+                "name" to actor.name.trim().ifBlank { "Actor LIRIN" }.take(80),
+                "visualStyle" to (if (actor.visualStyle == "anime_adulto") "anime_adulto" else "humano_realista"),
+                "appearancePrompt" to actor.appearancePrompt.trim().ifBlank { "Adulto expresivo en primer plano" }.take(600),
+                "personality" to actor.personality.trim().take(400),
+                "voiceId" to actor.voiceId.take(60),
+                "voiceName" to actor.voiceName.take(80),
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            docRef.set(payload).await()
+            Result.success(docRef.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteCustomActor(userId: String, actorId: String): Result<Unit> {
+        val path = "users/$userId/actors/$actorId"
+        return try {
+            checkUserMatch(userId)
+            db.collection("users").document(userId).collection("actors").document(actorId)
+                .delete().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    // --- DESARROLLADOR DE HISTORIAS ---
+
+    fun observeStories(userId: String): Flow<List<StoryProject>> = flow {
+        checkUserMatch(userId)
+        val path = "users/$userId/stories"
+        emitAll(
+            db.collection("users").document(userId).collection("stories")
+                .orderBy("updatedAt", Query.Direction.DESCENDING)
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(StoryProject::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                }
+                .catch { error ->
+                    handleFlowError(error, userId, path)
+                    throw error
+                }
+        )
+    }
+
+    suspend fun saveStoryProject(userId: String, story: StoryProject): Result<String> {
+        val path = "users/$userId/stories"
+        return try {
+            checkUserMatch(userId)
+            val docRef = db.collection("users").document(userId).collection("stories").document()
+            val payload = mapOf(
+                "userId" to userId,
+                "title" to story.title.trim().ifBlank { "Historia LIRIN" }.take(120),
+                "genre" to story.genre.take(40),
+                "synopsis" to story.synopsis.take(4000),
+                "charactersSummary" to story.charactersSummary.take(3000),
+                "chapters" to story.chapters.take(12).map { it.take(1500) },
+                "narrationScript" to story.narrationScript.take(5000),
+                "voiceName" to story.voiceName.take(80),
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            docRef.set(payload).await()
+            Result.success(docRef.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteStoryProject(userId: String, storyId: String): Result<Unit> {
+        val path = "users/$userId/stories/$storyId"
+        return try {
+            checkUserMatch(userId)
+            db.collection("users").document(userId).collection("stories").document(storyId)
                 .delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -371,7 +502,7 @@ class LirinFirestoreRepository(
                 "userId" to userId,
                 "title" to clip.title.trim().ifBlank { "Audio LIRIN" }.take(120),
                 "transcript" to clip.transcript.trim().ifBlank { "..." }.take(6000),
-                "voiceProfile" to clip.voiceProfile.take(60),
+                "voiceProfile" to clip.voiceProfile.trim().ifBlank { "Sofía Serena" }.take(60),
                 "kind" to (if (clip.kind == "vivo") "vivo" else "tts"),
                 "speechRate" to clip.speechRate.coerceIn(0.5, 2.0),
                 "speechPitch" to clip.speechPitch.coerceIn(0.5, 2.0),
@@ -519,7 +650,7 @@ class LirinFirestoreRepository(
         }
     }
 
-    // --- EXPORTACIÓN Y BORRADO COMPLETO DE DATOS ---
+    // --- EXPORTACIÓN Y BORRADO COMPLETO ---
 
     suspend fun exportAllUserDataJson(userId: String): Result<String> {
         val path = "users/$userId"
@@ -530,6 +661,8 @@ class LirinFirestoreRepository(
             val videosSnap = db.collection("users").document(userId).collection("videos").get().await()
             val voicesSnap = db.collection("users").document(userId).collection("voices").get().await()
             val studiesSnap = db.collection("users").document(userId).collection("studySessions").get().await()
+            val actorsSnap = db.collection("users").document(userId).collection("actors").get().await()
+            val storiesSnap = db.collection("users").document(userId).collection("stories").get().await()
 
             val convArray = JSONArray()
             for (conv in conversationsSnap.documents) {
@@ -551,6 +684,8 @@ class LirinFirestoreRepository(
                 put("conversations", convArray)
                 put("videos", JSONArray(videosSnap.documents.map { it.data ?: emptyMap<String, Any>() }))
                 put("voices", JSONArray(voicesSnap.documents.map { it.data ?: emptyMap<String, Any>() }))
+                put("actors", JSONArray(actorsSnap.documents.map { it.data ?: emptyMap<String, Any>() }))
+                put("stories", JSONArray(storiesSnap.documents.map { it.data ?: emptyMap<String, Any>() }))
                 put("studySessions", JSONArray(studiesSnap.documents.map { it.data ?: emptyMap<String, Any>() }))
             }
             Result.success(root.toString(2))
@@ -573,12 +708,10 @@ class LirinFirestoreRepository(
                 for (m in msgs.documents) m.reference.delete().await()
                 c.reference.delete().await()
             }
-            val videos = userRef.collection("videos").get().await()
-            for (v in videos.documents) v.reference.delete().await()
-            val voices = userRef.collection("voices").get().await()
-            for (v in voices.documents) v.reference.delete().await()
-            val studies = userRef.collection("studySessions").get().await()
-            for (s in studies.documents) s.reference.delete().await()
+            listOf("videos", "voices", "studySessions", "actors", "stories").forEach { col ->
+                val docs = userRef.collection(col).get().await()
+                for (d in docs.documents) d.reference.delete().await()
+            }
             userRef.delete().await()
             Result.success(Unit)
         } catch (e: CancellationException) {

@@ -52,6 +52,7 @@ class DataSaverStore(private val context: Context) {
         val BYTES_SAVED = longPreferencesKey("estimated_bytes_saved")
         val RESPONSE_CACHE_JSON = stringPreferencesKey("response_cache_json")
         val OFFLINE_DRAFTS_JSON = stringPreferencesKey("offline_drafts_json")
+        val AUTOMATION_CHECKPOINT_JSON = stringPreferencesKey("automation_checkpoint_json")
     }
 
     val settingsFlow: Flow<DataSaverSettings> = context.lirinDataStore.data.map { prefs ->
@@ -69,6 +70,24 @@ class DataSaverStore(private val context: Context) {
 
     val draftsFlow: Flow<List<OfflineDraft>> = context.lirinDataStore.data.map { prefs ->
         parseDrafts(prefs[Keys.OFFLINE_DRAFTS_JSON])
+    }
+
+    val automationCheckpointFlow: Flow<com.example.data.AutomationCheckpoint?> = context.lirinDataStore.data.map { prefs ->
+        parseAutomationCheckpoint(prefs[Keys.AUTOMATION_CHECKPOINT_JSON])
+    }
+
+    suspend fun saveAutomationCheckpoint(cp: com.example.data.AutomationCheckpoint?) {
+        context.lirinDataStore.edit { prefs ->
+            if (cp == null) {
+                prefs.remove(Keys.AUTOMATION_CHECKPOINT_JSON)
+            } else {
+                prefs[Keys.AUTOMATION_CHECKPOINT_JSON] = serializeAutomationCheckpoint(cp)
+            }
+        }
+    }
+
+    suspend fun clearAutomationCheckpoint() {
+        context.lirinDataStore.edit { it.remove(Keys.AUTOMATION_CHECKPOINT_JSON) }
     }
 
     suspend fun setDataSaverOnMobile(enabled: Boolean) {
@@ -205,6 +224,112 @@ class DataSaverStore(private val context: Context) {
             )
         }
         return arr.toString()
+    }
+
+    private fun parseAutomationCheckpoint(raw: String?): com.example.data.AutomationCheckpoint? {
+        if (raw.isNullOrBlank()) return null
+        return try {
+            val o = JSONObject(raw)
+            fun strList(key: String): List<String> {
+                val arr = o.optJSONArray(key) ?: return emptyList()
+                return buildList { for (i in 0 until arr.length()) add(arr.optString(i)) }
+            }
+            fun intList(key: String): List<Int> {
+                val arr = o.optJSONArray(key) ?: return emptyList()
+                return buildList { for (i in 0 until arr.length()) add(arr.optInt(i)) }
+            }
+            com.example.data.AutomationCheckpoint(
+                runId = o.optString("runId"),
+                orderPrompt = o.optString("orderPrompt"),
+                status = com.example.data.AutomationRunStatus.fromKey(o.optString("status")),
+                currentStepIndex = o.optInt("currentStepIndex", 0),
+                stepDetail = o.optString("stepDetail"),
+                understoodSummary = o.optString("understoodSummary"),
+                genreKey = o.optString("genreKey", com.example.data.VideoGenre.VIDEO_AUTOMATICO.key),
+                visualMode = o.optString("visualMode", "humano_realista"),
+                aspectRatio = o.optString("aspectRatio", "16:9"),
+                durationSeconds = o.optInt("durationSeconds", 10),
+                prayerMode = o.optBoolean("prayerMode", false),
+                voiceId = o.optString("voiceId", "sofia_serena"),
+                voiceName = o.optString("voiceName", "Sofía Serena"),
+                charactersUsed = strList("charactersUsed"),
+                storyboardSummary = o.optString("storyboardSummary"),
+                sceneCaptions = strList("sceneCaptions"),
+                visualPrompts = strList("visualPrompts"),
+                narrationScript = o.optString("narrationScript"),
+                videoSummary = o.optString("videoSummary"),
+                sceneFilePaths = strList("sceneFilePaths"),
+                sceneScores = intList("sceneScores"),
+                sceneFeedback = strList("sceneFeedback"),
+                narrationWavPath = o.optString("narrationWavPath"),
+                narrationRms = o.optDouble("narrationRms", 0.0),
+                subtitleCount = o.optInt("subtitleCount", 0),
+                qualityScore = o.optInt("qualityScore", 0),
+                qualityNotes = o.optString("qualityNotes"),
+                repairedScenesCount = o.optInt("repairedScenesCount", 0),
+                qaPassesDone = o.optInt("qaPassesDone", 0),
+                mp4Path = o.optString("mp4Path"),
+                voiceLockPassed = o.optBoolean("voiceLockPassed", false),
+                voiceLockReason = o.optString("voiceLockReason"),
+                registryProjectId = o.optString("registryProjectId"),
+                publishTitle = o.optString("publishTitle"),
+                publishDescription = o.optString("publishDescription"),
+                publishHashtags = strList("publishHashtags"),
+                estimatedMobileMb = o.optString("estimatedMobileMb", "~1.2 MB"),
+                dataApprovedForRun = o.optBoolean("dataApprovedForRun", false),
+                noticeMessage = o.optString("noticeMessage"),
+                errorMessage = o.optString("errorMessage"),
+                updatedAtMillis = o.optLong("updatedAtMillis", 0L)
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun serializeAutomationCheckpoint(cp: com.example.data.AutomationCheckpoint): String {
+        return JSONObject().apply {
+            put("runId", cp.runId)
+            put("orderPrompt", cp.orderPrompt)
+            put("status", cp.status.key)
+            put("currentStepIndex", cp.currentStepIndex)
+            put("stepDetail", cp.stepDetail)
+            put("understoodSummary", cp.understoodSummary)
+            put("genreKey", cp.genreKey)
+            put("visualMode", cp.visualMode)
+            put("aspectRatio", cp.aspectRatio)
+            put("durationSeconds", cp.durationSeconds)
+            put("prayerMode", cp.prayerMode)
+            put("voiceId", cp.voiceId)
+            put("voiceName", cp.voiceName)
+            put("charactersUsed", JSONArray(cp.charactersUsed))
+            put("storyboardSummary", cp.storyboardSummary)
+            put("sceneCaptions", JSONArray(cp.sceneCaptions))
+            put("visualPrompts", JSONArray(cp.visualPrompts))
+            put("narrationScript", cp.narrationScript)
+            put("videoSummary", cp.videoSummary)
+            put("sceneFilePaths", JSONArray(cp.sceneFilePaths))
+            put("sceneScores", JSONArray(cp.sceneScores))
+            put("sceneFeedback", JSONArray(cp.sceneFeedback))
+            put("narrationWavPath", cp.narrationWavPath)
+            put("narrationRms", cp.narrationRms)
+            put("subtitleCount", cp.subtitleCount)
+            put("qualityScore", cp.qualityScore)
+            put("qualityNotes", cp.qualityNotes)
+            put("repairedScenesCount", cp.repairedScenesCount)
+            put("qaPassesDone", cp.qaPassesDone)
+            put("mp4Path", cp.mp4Path)
+            put("voiceLockPassed", cp.voiceLockPassed)
+            put("voiceLockReason", cp.voiceLockReason)
+            put("registryProjectId", cp.registryProjectId)
+            put("publishTitle", cp.publishTitle)
+            put("publishDescription", cp.publishDescription)
+            put("publishHashtags", JSONArray(cp.publishHashtags))
+            put("estimatedMobileMb", cp.estimatedMobileMb)
+            put("dataApprovedForRun", cp.dataApprovedForRun)
+            put("noticeMessage", cp.noticeMessage)
+            put("errorMessage", cp.errorMessage)
+            put("updatedAtMillis", cp.updatedAtMillis)
+        }.toString()
     }
 
     private fun sha256(input: String): String {

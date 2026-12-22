@@ -9,37 +9,29 @@
         "displayName": { "type": "string", "description": "Nombre visible del usuario." },
         "email": { "type": "string", "description": "Correo electrónico de la cuenta." },
         "preferredTone": { "type": "string", "enum": ["cercano", "profesional", "academico", "conciso"] },
-        "dataSaverDefault": { "type": "boolean", "description": "Modo ahorro de datos activado por defecto." },
-        "shortResponsesDefault": { "type": "boolean", "description": "Respuestas cortas para ahorrar datos." },
-        "largeTextEnabled": { "type": "boolean", "description": "Textos grandes para accesibilidad." },
-        "privacyConsentAccepted": { "type": "boolean", "description": "Consentimiento explícito de privacidad." },
-        "estimatedBytesSaved": { "type": "integer", "description": "Bytes estimados ahorrados." },
-        "estimatedBytesUsed": { "type": "integer", "description": "Bytes estimados consumidos." },
-        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
-        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+        "dataSaverDefault": { "type": "boolean" },
+        "shortResponsesDefault": { "type": "boolean" },
+        "largeTextEnabled": { "type": "boolean" },
+        "privacyConsentAccepted": { "type": "boolean" },
+        "estimatedBytesSaved": { "type": "integer" },
+        "estimatedBytesUsed": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "userId",
-        "displayName",
-        "preferredTone",
-        "dataSaverDefault",
-        "shortResponsesDefault",
-        "largeTextEnabled",
-        "privacyConsentAccepted",
-        "estimatedBytesSaved",
-        "estimatedBytesUsed",
-        "createdAt",
-        "updatedAt"
+        "userId", "displayName", "preferredTone", "dataSaverDefault",
+        "shortResponsesDefault", "largeTextEnabled", "privacyConsentAccepted",
+        "estimatedBytesSaved", "estimatedBytesUsed", "createdAt", "updatedAt"
       ]
     },
     "BrainConversation": {
       "title": "BrainConversation",
-      "description": "Conversación del módulo Cerebro con Gemini.",
+      "description": "Conversación o investigación en internet del módulo Cerebro con Gemini.",
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
         "title": { "type": "string" },
-        "mode": { "type": "string", "enum": ["general", "profundo", "rapido"] },
+        "mode": { "type": "string", "enum": ["internet", "general", "profundo", "rapido"] },
         "lastMessagePreview": { "type": "string" },
         "messageCount": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -64,35 +56,79 @@
     },
     "VideoProject": {
       "title": "VideoProject",
-      "description": "Proyecto de video creado o analizado en el estudio de video.",
+      "description": "Proyecto de Video Automático con personajes adultos, voz verificada y subtítulos.",
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
         "prompt": { "type": "string" },
-        "style": { "type": "string", "enum": ["cinematografico", "animacion", "documental", "minimalista", "educativo"] },
+        "style": { "type": "string" },
+        "visualMode": { "type": "string", "enum": ["humano_realista", "anime_adulto"] },
         "aspectRatio": { "type": "string", "enum": ["16:9", "9:16"] },
         "durationSeconds": { "type": "integer" },
-        "status": { "type": "string", "enum": ["generando", "listo", "en_cola_wifi", "error"] },
+        "status": { "type": "string", "enum": ["generando", "listo", "en_cola_wifi", "confirmar_datos", "error"] },
         "storyboardSummary": { "type": "string" },
         "sceneCaptions": { "type": "array" },
+        "narrationText": { "type": "string" },
         "videoSummary": { "type": "string" },
         "qualityMode": { "type": "string", "enum": ["ahorro", "alta"] },
+        "charactersUsed": { "type": "array" },
+        "voiceId": { "type": "string" },
+        "voiceName": { "type": "string" },
+        "prayerMode": { "type": "boolean" },
+        "voiceLockPassed": { "type": "boolean" },
+        "voiceLockReason": { "type": "string" },
+        "localVideoFileName": { "type": "string" },
+        "localAudioFileName": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "userId",
-        "prompt",
-        "style",
-        "aspectRatio",
-        "durationSeconds",
-        "status",
-        "storyboardSummary",
-        "sceneCaptions",
-        "videoSummary",
-        "qualityMode",
-        "createdAt",
-        "updatedAt"
+        "userId", "prompt", "style", "visualMode", "aspectRatio", "durationSeconds",
+        "status", "storyboardSummary", "sceneCaptions", "narrationText", "videoSummary",
+        "qualityMode", "charactersUsed", "voiceId", "voiceName", "prayerMode",
+        "voiceLockPassed", "voiceLockReason", "localVideoFileName", "localAudioFileName",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "CustomActor": {
+      "title": "CustomActor",
+      "description": "Actor o personaje propio del usuario para reutilizar en videos e historias.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "visualStyle": { "type": "string", "enum": ["humano_realista", "anime_adulto"] },
+        "appearancePrompt": { "type": "string" },
+        "personality": { "type": "string" },
+        "voiceId": { "type": "string" },
+        "voiceName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "name", "visualStyle", "appearancePrompt", "personality",
+        "voiceId", "voiceName", "createdAt", "updatedAt"
+      ]
+    },
+    "StoryProject": {
+      "title": "StoryProject",
+      "description": "Historia desarrollada en el Desarrollador de Historias.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "genre": { "type": "string" },
+        "synopsis": { "type": "string" },
+        "charactersSummary": { "type": "string" },
+        "chapters": { "type": "array" },
+        "narrationScript": { "type": "string" },
+        "voiceName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "title", "genre", "synopsis", "charactersSummary",
+        "chapters", "narrationScript", "voiceName", "createdAt", "updatedAt"
       ]
     },
     "VoiceClip": {
@@ -111,15 +147,8 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "userId",
-        "title",
-        "transcript",
-        "voiceProfile",
-        "kind",
-        "speechRate",
-        "speechPitch",
-        "localFileName",
-        "createdAt"
+        "userId", "title", "transcript", "voiceProfile", "kind",
+        "speechRate", "speechPitch", "localFileName", "createdAt"
       ]
     },
     "StudySession": {
@@ -141,18 +170,9 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "userId",
-        "topic",
-        "level",
-        "summary",
-        "stepByStepGuide",
-        "flashcards",
-        "quizQuestions",
-        "studyPlanTasks",
-        "completedQuizzes",
-        "bestScorePercent",
-        "createdAt",
-        "updatedAt"
+        "userId", "topic", "level", "summary", "stepByStepGuide",
+        "flashcards", "quizQuestions", "studyPlanTasks",
+        "completedQuizzes", "bestScorePercent", "createdAt", "updatedAt"
       ]
     }
   },
@@ -172,6 +192,14 @@
     "/users/{userId}/videos/{videoId}": {
       "schema": { "$ref": "#/entities/VideoProject" },
       "description": "Biblioteca de videos generados y resumidos."
+    },
+    "/users/{userId}/actors/{actorId}": {
+      "schema": { "$ref": "#/entities/CustomActor" },
+      "description": "Actores propios creados por el usuario."
+    },
+    "/users/{userId}/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/StoryProject" },
+      "description": "Historias creadas en Desarrollador de Historias."
     },
     "/users/{userId}/voices/{voiceId}": {
       "schema": { "$ref": "#/entities/VoiceClip" },

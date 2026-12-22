@@ -46,7 +46,7 @@ service cloud.firestore {
     function isValidBrainConversation(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
-             data.mode in ['general', 'profundo', 'rapido'] &&
+             data.mode in ['internet', 'general', 'profundo', 'rapido'] &&
              data.lastMessagePreview is string && data.lastMessagePreview.size() <= 240 &&
              data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000 &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
@@ -66,15 +66,52 @@ service cloud.firestore {
     function isValidVideoProject(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 1000 &&
-             data.style in ['cinematografico', 'animacion', 'documental', 'minimalista', 'educativo'] &&
+             data.style is string && data.style.size() >= 1 && data.style.size() <= 40 &&
+             data.visualMode in ['humano_realista', 'anime_adulto'] &&
              data.aspectRatio in ['16:9', '9:16'] &&
-             data.durationSeconds is int && data.durationSeconds >= 4 && data.durationSeconds <= 15 &&
-             data.status in ['generando', 'listo', 'en_cola_wifi', 'error'] &&
+             data.durationSeconds is int && data.durationSeconds >= 4 && data.durationSeconds <= 30 &&
+             data.status in ['generando', 'listo', 'en_cola_wifi', 'confirmar_datos', 'error'] &&
              data.storyboardSummary is string && data.storyboardSummary.size() <= 6000 &&
              data.sceneCaptions is list && data.sceneCaptions.size() <= 12 &&
              (data.sceneCaptions.size() == 0 || data.sceneCaptions[0] is string) &&
+             data.narrationText is string && data.narrationText.size() <= 3000 &&
              data.videoSummary is string && data.videoSummary.size() <= 4000 &&
              data.qualityMode in ['ahorro', 'alta'] &&
+             data.charactersUsed is list && data.charactersUsed.size() <= 12 &&
+             (data.charactersUsed.size() == 0 || data.charactersUsed[0] is string) &&
+             data.voiceId is string && data.voiceId.size() <= 60 &&
+             data.voiceName is string && data.voiceName.size() <= 80 &&
+             data.prayerMode is bool &&
+             data.voiceLockPassed is bool &&
+             data.voiceLockReason is string && data.voiceLockReason.size() <= 300 &&
+             data.localVideoFileName is string && data.localVideoFileName.size() <= 160 &&
+             data.localAudioFileName is string && data.localAudioFileName.size() <= 160 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomActor(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.visualStyle in ['humano_realista', 'anime_adulto'] &&
+             data.appearancePrompt is string && data.appearancePrompt.size() >= 1 && data.appearancePrompt.size() <= 600 &&
+             data.personality is string && data.personality.size() <= 400 &&
+             data.voiceId is string && data.voiceId.size() <= 60 &&
+             data.voiceName is string && data.voiceName.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStoryProject(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40 &&
+             data.synopsis is string && data.synopsis.size() <= 4000 &&
+             data.charactersSummary is string && data.charactersSummary.size() <= 3000 &&
+             data.chapters is list && data.chapters.size() <= 12 &&
+             (data.chapters.size() == 0 || data.chapters[0] is string) &&
+             data.narrationScript is string && data.narrationScript.size() <= 5000 &&
+             data.voiceName is string && data.voiceName.size() <= 80 &&
              data.createdAt is timestamp && data.createdAt <= request.time &&
              data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -200,14 +237,18 @@ service cloud.firestore {
                          isValidId(videoId) &&
                          incoming().userId == request.auth.uid &&
                          incoming().keys().hasAll([
-                           'userId', 'prompt', 'style', 'aspectRatio', 'durationSeconds',
-                           'status', 'storyboardSummary', 'sceneCaptions', 'videoSummary',
-                           'qualityMode', 'createdAt', 'updatedAt'
+                           'userId', 'prompt', 'style', 'visualMode', 'aspectRatio', 'durationSeconds',
+                           'status', 'storyboardSummary', 'sceneCaptions', 'narrationText', 'videoSummary',
+                           'qualityMode', 'charactersUsed', 'voiceId', 'voiceName', 'prayerMode',
+                           'voiceLockPassed', 'voiceLockReason', 'localVideoFileName', 'localAudioFileName',
+                           'createdAt', 'updatedAt'
                          ]) &&
                          incoming().keys().hasOnly([
-                           'userId', 'prompt', 'style', 'aspectRatio', 'durationSeconds',
-                           'status', 'storyboardSummary', 'sceneCaptions', 'videoSummary',
-                           'qualityMode', 'createdAt', 'updatedAt'
+                           'userId', 'prompt', 'style', 'visualMode', 'aspectRatio', 'durationSeconds',
+                           'status', 'storyboardSummary', 'sceneCaptions', 'narrationText', 'videoSummary',
+                           'qualityMode', 'charactersUsed', 'voiceId', 'voiceName', 'prayerMode',
+                           'voiceLockPassed', 'voiceLockReason', 'localVideoFileName', 'localAudioFileName',
+                           'createdAt', 'updatedAt'
                          ]) &&
                          isValidVideoProject(incoming());
 
@@ -217,10 +258,71 @@ service cloud.firestore {
                          incoming().userId == existing().userId &&
                          incoming().createdAt == existing().createdAt &&
                          incoming().diff(existing()).affectedKeys().hasOnly([
-                           'status', 'storyboardSummary', 'sceneCaptions', 'videoSummary', 'updatedAt'
+                           'status', 'storyboardSummary', 'sceneCaptions', 'narrationText', 'videoSummary',
+                           'voiceLockPassed', 'voiceLockReason', 'localVideoFileName', 'localAudioFileName', 'updatedAt'
                          ]);
 
         allow delete: if isOwner(userId) && isValidId(videoId);
+      }
+
+      match /actors/{actorId} {
+        allow get: if isOwner(userId) && isValidId(actorId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(actorId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'name', 'visualStyle', 'appearancePrompt', 'personality',
+                           'voiceId', 'voiceName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'visualStyle', 'appearancePrompt', 'personality',
+                           'voiceId', 'voiceName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCustomActor(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(actorId) &&
+                         isValidCustomActor(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'visualStyle', 'appearancePrompt', 'personality',
+                           'voiceId', 'voiceName', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(actorId);
+      }
+
+      match /stories/{storyId} {
+        allow get: if isOwner(userId) && isValidId(storyId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(storyId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'genre', 'synopsis', 'charactersSummary',
+                           'chapters', 'narrationScript', 'voiceName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'genre', 'synopsis', 'charactersSummary',
+                           'chapters', 'narrationScript', 'voiceName', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidStoryProject(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(storyId) &&
+                         isValidStoryProject(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'genre', 'synopsis', 'charactersSummary',
+                           'chapters', 'narrationScript', 'voiceName', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(storyId);
       }
 
       match /voices/{voiceId} {

@@ -77,23 +77,44 @@ class VoiceAudioController(context: Context) : TextToSpeech.OnInitListener {
         }
     }
 
-    fun speakLocal(text: String, rate: Float = 1.0f, pitch: Float = 1.0f, label: String = "Lectura rápida") {
+    fun speakLocal(
+        text: String,
+        rate: Float = 1.0f,
+        pitch: Float = 1.0f,
+        volume: Float = 0.95f,
+        pauseMs: Int = 350,
+        label: String = "Lectura rápida"
+    ) {
         stopAll()
         if (!ttsReady || tts == null) {
             _state.value = VoicePlaybackState(statusText = "El motor de voz del dispositivo aún se está preparando.")
             return
         }
         val clean = text.replace(Regex("[*#`_]"), "").take(3800)
-        tts?.setSpeechRate(rate.coerceIn(0.5f, 2.0f))
-        tts?.setPitch(pitch.coerceIn(0.5f, 2.0f))
-        val params = Bundle()
+        tts?.setSpeechRate(rate.coerceIn(0.6f, 1.6f))
+        tts?.setPitch(pitch.coerceIn(0.75f, 1.25f))
+        val volBundle = Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.coerceIn(0.1f, 1.0f))
+        }
         _state.value = VoicePlaybackState(
             isPlaying = true,
             isPaused = false,
             activeLabel = label,
             statusText = "Leyendo en español..."
         )
-        tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, params, "lirin_tts_${System.currentTimeMillis()}")
+
+        val sentences = clean.split(Regex("(?<=[.!?\\n])\\s+")).filter { it.isNotBlank() }
+        if (sentences.size <= 1 || pauseMs <= 50) {
+            tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, volBundle, "lirin_tts_${System.currentTimeMillis()}")
+        } else {
+            sentences.forEachIndexed { idx, sentence ->
+                val mode = if (idx == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                tts?.speak(sentence, mode, volBundle, "lirin_tts_s_${idx}_${System.currentTimeMillis()}")
+                if (idx < sentences.lastIndex) {
+                    tts?.playSilentUtterance(pauseMs.toLong().coerceIn(50L, 2000L), TextToSpeech.QUEUE_ADD, "lirin_pause_$idx")
+                }
+            }
+        }
     }
 
     suspend fun synthesizeLocalToWav(
@@ -109,8 +130,8 @@ class VoiceAudioController(context: Context) : TextToSpeech.OnInitListener {
         val dir = File(appContext.filesDir, "voices").apply { mkdirs() }
         val outFile = File(dir, fileName)
         val uttId = "synth_${System.currentTimeMillis()}"
-        tts?.setSpeechRate(rate.coerceIn(0.5f, 2.0f))
-        tts?.setPitch(pitch.coerceIn(0.5f, 2.0f))
+        tts?.setSpeechRate(rate.coerceIn(0.6f, 1.6f))
+        tts?.setPitch(pitch.coerceIn(0.75f, 1.25f))
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
             override fun onDone(utteranceId: String?) {
@@ -126,13 +147,20 @@ class VoiceAudioController(context: Context) : TextToSpeech.OnInitListener {
                 }
             }
         })
-        val res = tts?.synthesizeToFile(text.take(3800), Bundle(), outFile, uttId)
+        val clean = text.replace(Regex("[*#`_]"), "").take(3800)
+        val res = tts?.synthesizeToFile(clean, Bundle(), outFile, uttId)
         if (res != TextToSpeech.SUCCESS && cont.isActive) {
             cont.resume(null)
         }
     }
 
-    fun playAudioFile(file: File, rate: Float = 1.0f, pitch: Float = 1.0f, label: String = file.name) {
+    fun playAudioFile(
+        file: File,
+        rate: Float = 1.0f,
+        pitch: Float = 1.0f,
+        volume: Float = 0.95f,
+        label: String = file.name
+    ) {
         stopAll()
         if (!file.exists()) {
             _state.value = VoicePlaybackState(statusText = "El archivo de audio no se encontró localmente.")
@@ -142,10 +170,12 @@ class VoiceAudioController(context: Context) : TextToSpeech.OnInitListener {
             val mp = MediaPlayer()
             mp.setDataSource(file.absolutePath)
             mp.prepare()
+            val v = volume.coerceIn(0.1f, 1.0f)
+            mp.setVolume(v, v)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 mp.playbackParams = PlaybackParams().apply {
-                    speed = rate.coerceIn(0.5f, 2.0f)
-                    this.pitch = pitch.coerceIn(0.5f, 2.0f)
+                    speed = rate.coerceIn(0.6f, 1.6f)
+                    this.pitch = pitch.coerceIn(0.75f, 1.25f)
                 }
             }
             mp.setOnCompletionListener {
@@ -192,18 +222,22 @@ class VoiceAudioController(context: Context) : TextToSpeech.OnInitListener {
                 )
             }
         } else if (tts?.isSpeaking == true) {
-            // TextToSpeech no soporta pausa nativa; detenemos de forma limpia
             stopAll()
         }
     }
 
-    fun updateSpeedAndPitchIfPlaying(rate: Float, pitch: Float) {
+    fun updatePlaybackSettingsIfPlaying(rate: Float, pitch: Float, volume: Float) {
         val mp = mediaPlayer ?: return
+        val v = volume.coerceIn(0.1f, 1.0f)
+        try {
+            mp.setVolume(v, v)
+        } catch (_: Exception) {
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && mp.isPlaying) {
             try {
                 mp.playbackParams = PlaybackParams().apply {
-                    speed = rate.coerceIn(0.5f, 2.0f)
-                    this.pitch = pitch.coerceIn(0.5f, 2.0f)
+                    speed = rate.coerceIn(0.6f, 1.6f)
+                    this.pitch = pitch.coerceIn(0.75f, 1.25f)
                 }
             } catch (_: Exception) {
             }

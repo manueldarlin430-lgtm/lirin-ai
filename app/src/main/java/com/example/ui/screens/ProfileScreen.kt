@@ -15,11 +15,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.AlertDialog
@@ -46,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.core.DataSaverSettings
 import com.example.core.MediaUtils
@@ -63,6 +68,10 @@ fun ProfileScreen(
     userEmail: String?,
     networkStatus: NetworkStatus,
     settings: DataSaverSettings,
+    isOwnerLockConfigured: Boolean,
+    onSetOwnerPasscode: (String) -> Result<Unit>,
+    onRemoveOwnerPasscode: () -> Unit,
+    onOpenConnectionGuide: () -> Unit,
     onSaveProfile: (name: String, tone: String) -> Unit,
     onSetDataSaverOnMobile: (Boolean) -> Unit,
     onSetForceDataSaver: (Boolean) -> Unit,
@@ -76,13 +85,16 @@ fun ProfileScreen(
 ) {
     val context = LocalContext.current
     var nameInput by rememberSaveable(profile?.displayName) {
-        mutableStateOf(profile?.displayName ?: "Usuario LIRIN")
+        mutableStateOf(profile?.displayName ?: "Manuel")
     }
     var selectedTone by rememberSaveable(profile?.preferredTone) {
         mutableStateOf(profile?.preferredTone ?: "cercano")
     }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showPasscodeDialog by remember { mutableStateOf(false) }
+    var newPasscode by rememberSaveable { mutableStateOf("") }
+    var confirmPasscode by rememberSaveable { mutableStateOf("") }
     var accountNotice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(profile) {
@@ -96,13 +108,69 @@ fun ProfileScreen(
         PrivacyPolicyDialog(onDismiss = { showPrivacyDialog = false })
     }
 
+    if (showPasscodeDialog) {
+        AlertDialog(
+            onDismissRequest = { showPasscodeDialog = false },
+            title = { Text(if (isOwnerLockConfigured) "Cambiar contraseña exclusiva" else "Crear contraseña exclusiva") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Solo protege el acceso a LIRIN AI en este teléfono mediante cifrado PBKDF2 local. Nunca guarda contraseñas de tus cuentas Google.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = newPasscode,
+                        onValueChange = { newPasscode = it },
+                        label = { Text("Contraseña exclusiva (mín. 6 caracteres)") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = confirmPasscode,
+                        onValueChange = { confirmPasscode = it },
+                        label = { Text("Repite tu contraseña") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (newPasscode.trim() != confirmPasscode.trim()) {
+                            accountNotice = "Las dos contraseñas no coinciden."
+                        } else {
+                            onSetOwnerPasscode(newPasscode)
+                                .onSuccess {
+                                    newPasscode = ""
+                                    confirmPasscode = ""
+                                    showPasscodeDialog = false
+                                    accountNotice = "Contraseña exclusiva guardada y cifrada en este teléfono."
+                                }
+                                .onFailure { err ->
+                                    accountNotice = err.localizedMessage ?: "No se pudo guardar."
+                                }
+                        }
+                    }
+                ) { Text("Guardar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPasscodeDialog = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("¿Eliminar todos tus datos y tu cuenta?") },
             text = {
                 Text(
-                    "Esta acción borrará permanentemente tu perfil, conversaciones, proyectos de video, audios, sesiones de estudio, caché local y tu cuenta en Firebase Auth."
+                    "Esta acción borrará permanentemente tu perfil, conversaciones, actores propios, historias, proyectos de video, audios, sesiones de estudio, caché local y tu cuenta en Firebase Auth."
                 )
             },
             confirmButton = {
@@ -118,14 +186,10 @@ fun ProfileScreen(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
                     )
-                ) {
-                    Text("Eliminar todo")
-                }
+                ) { Text("Eliminar todo") }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancelar")
-                }
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancelar") }
             }
         )
     }
@@ -141,10 +205,7 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (accountNotice != null) {
-                FriendlyNoticeCard(
-                    message = accountNotice!!,
-                    onDismiss = { accountNotice = null }
-                )
+                FriendlyNoticeCard(message = accountNotice!!, onDismiss = { accountNotice = null })
             }
 
             // Perfil editable
@@ -153,10 +214,7 @@ fun ProfileScreen(
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Tu perfil en LIRIN AI", style = MaterialTheme.typography.titleLarge)
                     if (!userEmail.isNullOrBlank()) {
                         Text(
@@ -174,22 +232,15 @@ fun ProfileScreen(
                             .fillMaxWidth()
                             .testTag("profile_name_input")
                     )
-                    Text("Tono preferido del asistente", style = MaterialTheme.typography.labelLarge)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    Text("Tono preferido", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
                             "cercano" to "Cercano",
                             "profesional" to "Profesional",
                             "academico" to "Académico",
                             "conciso" to "Conciso"
                         ).forEach { (key, label) ->
-                            FilterChip(
-                                selected = selectedTone == key,
-                                onClick = { selectedTone = key },
-                                label = { Text(label) }
-                            )
+                            FilterChip(selected = selectedTone == key, onClick = { selectedTone = key }, label = { Text(label) })
                         }
                     }
                     Button(
@@ -207,44 +258,79 @@ fun ProfileScreen(
                 }
             }
 
-            // Panel de Ahorro de datos
+            // Seguridad exclusiva del dueño
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("Ahorro de datos (${networkStatus.labelSpanish})", style = MaterialTheme.typography.titleLarge)
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text("Seguridad exclusiva (Solo tú entras)", style = MaterialTheme.typography.titleLarge)
+                    }
+                    Text(
+                        text = if (isOwnerLockConfigured) {
+                            "Contraseña exclusiva activa y cifrada en este teléfono. LIRIN nunca guarda contraseñas de tus cuentas externas."
+                        } else {
+                            "Activa una contraseña exclusiva para que nadie más abra LIRIN AI desde tu teléfono."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { showPasscodeDialog = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (isOwnerLockConfigured) "Cambiar clave" else "Crear clave exclusiva")
+                        }
+                        if (isOwnerLockConfigured) {
+                            OutlinedButton(
+                                onClick = {
+                                    onRemoveOwnerPasscode()
+                                    accountNotice = "Contraseña exclusiva desactivada."
+                                }
+                            ) { Text("Quitar") }
+                        }
+                    }
+                }
+            }
+
+            // Panel de Ahorro de datos móviles (sin Wi-Fi en casa)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Ahorro de Datos Móviles (${networkStatus.labelSpanish})", style = MaterialTheme.typography.titleLarge)
                     Text(
                         text = "Consumo estimado: ${formatBytesSpanish(settings.estimatedBytesUsed)} · Ahorro estimado: ${formatBytesSpanish(settings.estimatedBytesSaved)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
-
                     SettingToggleRow(
                         title = "Ahorro automático en redes móviles",
-                        subtitle = "Comprime imágenes/video y prioriza modelos ligeros en datos celulares.",
+                        subtitle = "Optimiza todo para datos celulares sin Wi-Fi (calidad ligera e imágenes reducidas).",
                         checked = settings.dataSaverOnMobileDefault,
                         onCheckedChange = onSetDataSaverOnMobile
                     )
                     SettingToggleRow(
-                        title = "Forzar ahorro de datos siempre",
-                        subtitle = "Reduce consumo incluso cuando estás conectado a Wi-Fi.",
+                        title = "Forzar ahorro siempre",
+                        subtitle = "Mantiene consumo mínimo en cualquier red.",
                         checked = settings.forceDataSaver,
                         onCheckedChange = onSetForceDataSaver
                     )
                     SettingToggleRow(
                         title = "Respuestas cortas",
-                        subtitle = "Pide a Gemini respuestas breves y directas para ahorrar datos.",
+                        subtitle = "Respuestas breves y directas para ahorrar datos.",
                         checked = settings.shortResponses,
                         onCheckedChange = onSetShortResponses
                     )
                     SettingToggleRow(
-                        title = "Generaciones pesadas solo con Wi-Fi",
-                        subtitle = "Encola videos en red móvil hasta contar con Wi-Fi o confirmación.",
+                        title = "Avisar antes de descargas grandes en datos móviles",
+                        subtitle = "Muestra los MB estimados antes de generar videos con datos celulares.",
                         checked = settings.wifiOnlyHeavyDownloads,
                         onCheckedChange = onSetWifiOnlyHeavy
                     )
@@ -257,53 +343,36 @@ fun ProfileScreen(
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Accesibilidad y tema", style = MaterialTheme.typography.titleLarge)
                     SettingToggleRow(
                         title = "Textos grandes",
-                        subtitle = "Amplía el tamaño de lectura en toda la aplicación.",
+                        subtitle = "Amplía la letra en toda la aplicación.",
                         checked = settings.largeTextEnabled,
                         onCheckedChange = onSetLargeText
                     )
-                    Text("Apariencia", style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("oscuro" to "Oscuro", "claro" to "Claro", "sistema" to "Sistema")
-                            .forEach { (key, label) ->
-                                FilterChip(
-                                    selected = settings.themeMode == key,
-                                    onClick = { onSetThemeMode(key) },
-                                    label = { Text(label) }
-                                )
-                            }
+                        listOf("oscuro" to "Oscuro", "claro" to "Claro", "sistema" to "Sistema").forEach { (key, label) ->
+                            FilterChip(selected = settings.themeMode == key, onClick = { onSetThemeMode(key) }, label = { Text(label) })
+                        }
                     }
                 }
             }
 
-            // Privacidad, Exportación y Cuenta
+            // Internet Real, Privacidad y Cuenta
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("Privacidad y control de cuenta", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        text = "Acceso seguro con Google Sign-In (Firebase Auth). Si necesitas correo/contraseña y recuperación adicional, se habilitan desde Firebase Console.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedButton(
-                        onClick = { showPrivacyDialog = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                    ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Conexión, Privacidad y Cuenta", style = MaterialTheme.typography.titleLarge)
+                    OutlinedButton(onClick = onOpenConnectionGuide, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                        Icon(Icons.Rounded.Language, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Internet Real y Guía Google AI Studio")
+                    }
+                    OutlinedButton(onClick = { showPrivacyDialog = true }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
                         Icon(Icons.Rounded.PrivacyTip, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text("Privacidad y consentimiento")
@@ -311,18 +380,10 @@ fun ProfileScreen(
                     OutlinedButton(
                         onClick = {
                             onExportData { file ->
-                                MediaUtils.shareFile(
-                                    context,
-                                    file,
-                                    "application/json",
-                                    "Exportar mis datos de LIRIN AI"
-                                )
+                                MediaUtils.shareFile(context, file, "application/json", "Exportar mis datos de LIRIN AI")
                             }
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("profile_export_button")
+                        modifier = Modifier.fillMaxWidth().height(50.dp).testTag("profile_export_button")
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -330,10 +391,7 @@ fun ProfileScreen(
                     }
                     OutlinedButton(
                         onClick = onSignOut,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("profile_sign_out_button")
+                        modifier = Modifier.fillMaxWidth().height(50.dp).testTag("profile_sign_out_button")
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -345,10 +403,7 @@ fun ProfileScreen(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer
                         ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("profile_delete_account_button")
+                        modifier = Modifier.fillMaxWidth().height(50.dp).testTag("profile_delete_account_button")
                     ) {
                         Icon(Icons.Rounded.DeleteForever, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
@@ -375,11 +430,7 @@ private fun SettingToggleRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
