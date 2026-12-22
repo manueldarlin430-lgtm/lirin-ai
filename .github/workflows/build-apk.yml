@@ -31,59 +31,49 @@ jobs:
                   crudo = e.read()
                   return e.code, crudo if binario else crudo.decode("utf-8", "replace"), e.headers
           def llm7(modelo):
-              for intento in range(2):
-                  cuerpo = json.dumps({"model": modelo, "messages": [
-                      {"role": "system", "content": "Eres LIRIN AI. Responde siempre en espanol claro."},
-                      {"role": "user", "content": PREGUNTA}]}).encode("utf-8")
-                  codigo, texto, _ = pedir("https://api.llm7.io/v1/chat/completions", cuerpo,
-                      {"Content-Type": "application/json", "Authorization": "Bearer unused"})
-                  print("LLM7 " + modelo + " HTTP " + str(codigo) + ": " + texto[:400].replace(chr(10), " "))
-                  if codigo == 429 and intento == 0:
-                      try:
-                          error = json.loads(texto).get("error", {})
-                          espera = int(error.get("retry_after") or error.get("retry_after_seconds") or 9999)
-                      except Exception:
-                          espera = 9999
-                      if espera <= 75:
-                          print("LLM7 " + modelo + " espera " + str(espera + 5) + "s y reintenta")
-                          time.sleep(espera + 5)
-                          continue
-                  if codigo != 200:
-                      return False
-                  contenido = json.loads(texto)["choices"][0]["message"]["content"].strip()
-                  print("LLM7 " + modelo + " RESPUESTA: " + contenido[:300])
-                  return len(contenido) > 2
-              return False
+              cuerpo = json.dumps({"model": modelo, "messages": [
+                  {"role": "system", "content": "Eres LIRIN AI. Responde siempre en espanol claro."},
+                  {"role": "user", "content": PREGUNTA}]}).encode("utf-8")
+              codigo, texto, _ = pedir("https://api.llm7.io/v1/chat/completions", cuerpo,
+                  {"Content-Type": "application/json", "Authorization": "Bearer unused"})
+              print("LLM7 " + modelo + " HTTP " + str(codigo) + ": " + texto[:400].replace(chr(10), " "))
+              if codigo != 200:
+                  return False
+              contenido = json.loads(texto)["choices"][0]["message"]["content"].strip()
+              print("LLM7 " + modelo + " RESPUESTA: " + contenido[:300])
+              return len(contenido) > 2
           def pollinations(modelo):
-              for intento in range(2):
-                  prompt = urllib.parse.quote("Eres LIRIN AI. Responde en espanol. " + PREGUNTA)
-                  url = "https://text.pollinations.ai/" + prompt + "?referrer=lirin-ai&model=" + modelo
-                  codigo, texto, _ = pedir(url)
-                  limpio = texto.strip()
-                  print("Pollinations " + modelo + " HTTP " + str(codigo) + ": " + limpio[:400].replace(chr(10), " "))
-                  if codigo in (402, 429) and intento == 0:
-                      print("Pollinations espera 50s (limite gratis 1 cada 45s) y reintenta")
-                      time.sleep(50)
-                      continue
-                  bajo = limpio.lower()
-                  ok = codigo == 200 and len(limpio) > 2 and not bajo.startswith("<") and "error" not in bajo[:80]
-                  if ok:
-                      print("Pollinations RESPUESTA: " + limpio[:300])
-                  return ok
-              return False
+              prompt = urllib.parse.quote("Eres LIRIN AI. Responde en espanol. " + PREGUNTA)
+              url = "https://text.pollinations.ai/" + prompt + "?referrer=lirin-ai&model=" + modelo
+              codigo, texto, _ = pedir(url)
+              limpio = texto.strip()
+              print("Pollinations " + modelo + " HTTP " + str(codigo) + ": " + limpio[:400].replace(chr(10), " "))
+              bajo = limpio.lower()
+              ok = codigo == 200 and len(limpio) > 2 and not bajo.startswith("<") and "error" not in bajo[:80]
+              if ok:
+                  print("Pollinations RESPUESTA: " + limpio[:300])
+              return ok
+          def generico(nombre, url, datos=None):
+              codigo, texto, _ = pedir(url, datos, {"Content-Type": "application/json"} if datos else None)
+              print(nombre + " HTTP " + str(codigo) + ": " + texto[:500].replace(chr(10), " "))
+              if codigo != 200:
+                  return False
+              bajo = texto.lower()
+              return "santo domingo" in bajo and "error" not in bajo[:60]
+          def pollinations_post():
+              cuerpo = json.dumps({"model": "openai", "messages": [{"role": "user", "content": "Responde en espanol. " + PREGUNTA}]}).encode("utf-8")
+              return generico("Pollinations POST openai", "https://text.pollinations.ai/openai", cuerpo)
           def duckai():
               codigo, texto, cab = pedir("https://duckduckgo.com/duckchat/v1/status",
-                  cabeceras={"x-vqd-accept": "1", "Accept": "*/*",
-                             "Referer": "https://duck.ai/", "Origin": "https://duck.ai"})
+                  cabeceras={"x-vqd-accept": "1", "Accept": "*/*", "Referer": "https://duck.ai/"})
               token = cab.get("x-vqd-4") if cab else None
-              print("Duck.ai status HTTP " + str(codigo) + " token: " + str(bool(token)) + " " + texto[:200].replace(chr(10), " "))
+              print("Duck.ai status HTTP " + str(codigo) + " token: " + str(bool(token)))
               if not token:
                   return False
               cuerpo = json.dumps({"model": "gpt-4o-mini", "messages": [
                   {"role": "user", "content": "Eres LIRIN AI. Responde en espanol. " + PREGUNTA}]}).encode("utf-8")
               codigo, texto, _ = pedir("https://duckduckgo.com/duckchat/v1/chat", cuerpo,
-                  {"Content-Type": "application/json", "x-vqd-4": token,
-                   "Accept": "text/event-stream", "Referer": "https://duck.ai/"})
+                  {"Content-Type": "application/json", "x-vqd-4": token, "Accept": "text/event-stream", "Referer": "https://duck.ai/"})
               print("Duck.ai chat HTTP " + str(codigo) + ": " + texto[:500].replace(chr(10), " "))
               partes = []
               for linea in texto.splitlines():
@@ -97,7 +87,7 @@ jobs:
               respuesta = "".join(partes).strip()
               print("Duck.ai RESPUESTA: " + respuesta[:300])
               return codigo == 200 and len(respuesta) > 2
-          def generico(nombre, url, datos=None):               codigo, texto, _ = pedir(url, datos, {"Content-Type": "application/json"} if datos else None)               print(nombre + " HTTP " + str(codigo) + ": " + texto[:500].replace(chr(10), " "))               if codigo != 200:                   return False               bajo = texto.lower()               return "santo domingo" in bajo and "error" not in bajo[:60]           def pollinations_post():               cuerpo = json.dumps({"model": "openai", "messages": [{"role": "user", "content": "Responde en espanol. " + PREGUNTA}]}).encode("utf-8")               return generico("Pollinations POST openai", "https://text.pollinations.ai/openai", cuerpo)           def imagen(nombre, base):
+          def imagen(nombre, base):
               prompt = urllib.parse.quote("un faro azul al atardecer en Santo Domingo, estilo ilustracion")
               url = base + prompt + "?width=768&height=768&seed=42&nologo=true&referrer=lirin-ai"
               codigo, crudo, cab = pedir(url, binario=True)
@@ -127,15 +117,21 @@ jobs:
               enlace = datos.get("content_urls", {}).get("desktop", {}).get("page", "")
               print("Wikipedia RESPUESTA: " + str(datos.get("title")) + " - " + extracto[:300] + " | Fuente: " + enlace)
               return len(extracto) > 2
-          print("PRUEBA REAL LIRIN AI v1.2")
+          print("PRUEBA REAL LIRIN AI v1.2 (sin clave: servidores gratis de respaldo)")
           print("Pregunta IA: " + PREGUNTA)
           print("Imagen: un faro azul al atardecer en Santo Domingo")
           print("Busqueda: Santo Domingo")
+          q = urllib.parse.quote(PREGUNTA)
           resultados_ia = []
           for nombre, funcion in [("Pollinations openai", lambda: pollinations("openai")),
+                                  ("Pollinations POST", pollinations_post),
                                   ("LLM7 fast", lambda: llm7("fast")),
                                   ("LLM7 default", lambda: llm7("default")),
-                                  ("Duck.ai", duckai),                                   ("Pollinations POST", pollinations_post),                                   ("Kastg", lambda: generico("Kastg", "https://api.kastg.xyz/api/ai/chatgptV4?prompt=" + urllib.parse.quote(PREGUNTA))),                                   ("Siputzx", lambda: generico("Siputzx", "https://api.siputzx.my.id/api/ai/gpt3?prompt=" + urllib.parse.quote(PREGUNTA))),                                   ("Ryzendesu", lambda: generico("Ryzendesu", "https://api.ryzendesu.vip/api/ai/chatgpt?text=" + urllib.parse.quote(PREGUNTA))),                                   ("Vreden", lambda: generico("Vreden", "https://api.vreden.my.id/api/ai/chatgpt?query=" + urllib.parse.quote(PREGUNTA))) ]:
+                                  ("Duck.ai", duckai),
+                                  ("Kastg", lambda: generico("Kastg", "https://api.kastg.xyz/api/ai/chatgptV4?prompt=" + q)),
+                                  ("Siputzx", lambda: generico("Siputzx", "https://api.siputzx.my.id/api/ai/gpt3?prompt=" + q)),
+                                  ("Ryzendesu", lambda: generico("Ryzendesu", "https://api.ryzendesu.vip/api/ai/chatgpt?text=" + q)),
+                                  ("Vreden", lambda: generico("Vreden", "https://api.vreden.my.id/api/ai/chatgpt?query=" + q))]:
               try:
                   resultados_ia.append((nombre, bool(funcion())))
               except Exception as e:
@@ -187,6 +183,10 @@ jobs:
           rm -f app/src/main/res/drawable/ic_launcher_background.xml app/src/main/res/drawable/ic_launcher_foreground.xml
           rm -f app/src/main/res/values/firebase_applet_config.xml
           ls app/src/main/res/mipmap-*/ic_launcher.png
+          grep -q "Conectado a Gemini" app/src/main/java/com/example/MainActivity.kt && echo "Estado Conectado a Gemini: OK"
+          grep -q "Servidor gratis de respaldo" app/src/main/java/com/example/MainActivity.kt && echo "Estado servidor gratis: OK"
+          if grep -Eq "AIza[0-9A-Za-z_-]{20,}" app/src/main/java/com/example/MainActivity.kt; then echo "ERROR: clave secreta en el codigo"; exit 1; fi
+          echo "Sin claves secretas en el codigo: OK"
       - name: Compilar APK release (no debuggable)
         run: gradle assembleRelease --stacktrace
       - name: Verificar APK (aapt, permisos, icono y apksigner v1+v2)
@@ -221,6 +221,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTAS="LIRIN AI v1.2 gratis y EN LINEA. Chat en espanol con servidores de IA gratis sin clave secreta ni pago y cadena de respaldo: Pollinations (openai), LLM7 anonimo (fast y default) y Duck.ai si responde; si uno falla o esta en limite, pasa al siguiente y reintenta tras la espera. Crear imagen: generacion de imagenes gratis con Pollinations image y respaldo gen.pollinations.ai. Video: storyboard animado de 3 escenas con imagenes generadas (no es video real de servidor, porque no hay conector de video gratis sin clave activo; la app lo dice claramente). Busqueda gratis sin clave: DuckDuckGo Instant Answer y Wikipedia (es/en) con fuente. Boton Probar conexion con prueba en vivo. Modo local solo como aviso sin internet. Instalacion segura v1.1 mantenida: release no debuggable, minSdk 21, targetSdk 28, firma v1+v2, icono PNG, solo INTERNET y ACCESS_NETWORK_STATE. Sin claves en el repo (las claves y conectores internos de Muse no se pueden compartir), sin Play Console, sin pagos. Si tenias v1.0 desinstalala primero. Play Protect puede avisar: Mas detalles, Instalar de todas formas."
-          gh release create v1.2 LIRIN-AI.apk --title "LIRIN AI v1.2 en linea (IA + imagen + busqueda)" --notes "$NOTAS" || { gh release upload v1.2 LIRIN-AI.apk --clobber; gh release edit v1.2 --title "LIRIN AI v1.2 en linea (IA + imagen + busqueda)" --notes "$NOTAS"; }
+          NOTAS="LIRIN AI v1.2 EN LINEA. Gemini es la conexion principal: toca Ajustes, pega tu clave de Gemini una vez (consiguela en aistudio.google.com/apikey) y se guarda solo en tu telefono; la app mostrara Conectado a Gemini. Sin clave, o si Gemini no responde, usa servidores gratis de respaldo en cadena (Pollinations, LLM7, Duck.ai y otros probados) y mostrara Servidor gratis de respaldo. Crear imagen gratis con Pollinations. Video: storyboard animado de 3 escenas, dicho con la verdad (no hay conector de video gratis sin clave activo). Busqueda DuckDuckGo y Wikipedia con fuente. Boton Probar conexion con prueba en vivo. Modo local solo aviso sin internet. Instalacion segura v1.1: release no debuggable, minSdk 21, targetSdk 28, firma v1+v2, icono PNG, solo INTERNET y ACCESS_NETWORK_STATE. Ninguna clave secreta en el repo ni en el APK, sin Play Console, sin pagos. Si tenias v1.0 desinstalala primero. Play Protect puede avisar: Mas detalles, Instalar de todas formas."
+          gh release create v1.2 LIRIN-AI.apk --title "LIRIN AI v1.2 en linea (Gemini principal + respaldo gratis)" --notes "$NOTAS" || { gh release upload v1.2 LIRIN-AI.apk --clobber; gh release edit v1.2 --title "LIRIN AI v1.2 en linea (Gemini principal + respaldo gratis)" --notes "$NOTAS"; }
           gh release view v1.2 --json assets --jq '.assets[] | .name + " " + (.size|tostring) + " bytes " + .url'
